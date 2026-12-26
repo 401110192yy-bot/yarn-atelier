@@ -415,6 +415,7 @@
     state.levelIndex = (index + YARN_LEVELS.LIST.length) % YARN_LEVELS.LIST.length;
     state.levelDef = YARN_LEVELS.LIST[state.levelIndex];
     YARN_PALETTE.loadLevelPalette(state.levelDef.pal);
+    renderer.setLevelBacking(state.levelDef.pal);
     state.compiled = YarnWeaver.compileLevel(state.levelDef);
     state.beltSpools = [];
     state.beltMaxSlots = state.levelDef.beltSlots || 6;
@@ -485,18 +486,18 @@
             <stop offset="100%" stop-color="#7a512f" />
           </linearGradient>
         </defs>
-        <!-- Coiled yarn dome rising out of bucket -->
-        <circle cx="32" cy="18" r="14" fill="url(#dm_${spool.id})" stroke="${pal.dark}" stroke-width="0.9" />
-        <path d="M21 15 Q32 21 43 15 M20 20 Q32 25 44 20" stroke="rgba(255,255,255,0.34)" stroke-width="1.3" fill="none" />
+        <!-- Plush coiled yarn dome rising softly out of bucket -->
+        <circle cx="32" cy="18" r="14.5" fill="url(#dm_${spool.id})" />
+        <path d="M21 15 Q32 21 43 15 M20 20 Q32 25 44 20" stroke="rgba(255,255,255,0.38)" stroke-width="1.5" stroke-linecap="round" fill="none" />
         <!-- Tiny brass thread-guide eyelet -->
         <circle cx="32" cy="5.5" r="3" fill="#f3d280" stroke="#8a5e1c" stroke-width="1" />
         <circle cx="32" cy="5.5" r="1.1" fill="#4f3318" />
         <!-- Tapered yarn bucket body -->
-        <path d="M13 22 L51 22 L47 48 Q32 52 17 48 Z" fill="url(#bk_${spool.id})" stroke="rgba(72,46,24,0.35)" stroke-width="1" />
+        <path d="M13 22 L51 22 L47 48 Q32 52 17 48 Z" fill="url(#bk_${spool.id})" stroke="rgba(72,46,24,0.34)" stroke-width="1.1" />
         <!-- Walnut wooden bucket lip -->
         <rect x="10.5" y="18.5" width="43" height="6" rx="3" fill="url(#rm_${spool.id})" stroke="rgba(92,58,30,0.45)" stroke-width="0.9" />
         <!-- Crisp numeric badge -->
-        <rect x="17" y="28" width="30" height="16" rx="8" fill="rgba(50,33,21,0.84)" stroke="rgba(255,249,238,0.5)" stroke-width="0.9" />
+        <rect x="17" y="28" width="30" height="16" rx="8" fill="rgba(50,33,21,0.84)" stroke="rgba(255,249,238,0.55)" stroke-width="0.9" />
         <text x="32" y="39.5" text-anchor="middle" fill="#fffaf2" font-size="11" font-weight="800" font-family="system-ui, sans-serif">${cap}</text>
       </svg>
     `;
@@ -505,7 +506,6 @@
   function renderSpoolRack() {
     state.hoverColor = null;
     spoolRackEl.innerHTML = '';
-    const VISIBLE_ROWS = 4;
 
     for (let colIdx = 0; colIdx < state.columns.length; colIdx++) {
       const col = state.columns[colIdx];
@@ -518,18 +518,18 @@
         empty.textContent = '✓';
         colEl.appendChild(empty);
       } else {
-        const showCount = Math.min(VISIBLE_ROWS, col.length);
-        for (let row = 0; row < showCount; row++) {
+        // Lay out ALL backup buckets in every column in 100% vivid color (never hidden behind +N!)
+        for (let row = 0; row < col.length; row++) {
           const sp = col[row];
           const btn = document.createElement('button');
           btn.type = 'button';
           const isFront = row === 0;
           const isLocked = isFront && !state.exposedColors.has(sp.color);
-          btn.className = 'spool-card ' + (isFront ? 'is-front' : row === 1 ? 'is-queued' : 'is-deep') + (isLocked ? ' is-locked' : '');
+          btn.className = 'spool-card ' + (isFront ? 'is-front' : 'is-backup') + (isLocked ? ' is-locked' : '');
           const pal = YARN_PALETTE[sp.color] || YARN_PALETTE.cream;
           btn.title = isFront
             ? (isLocked ? `「${pal.name}」当前被遮挡` : `派出「${pal.name}」线桶（容量 ${Math.ceil(sp.capacity)}）`)
-            : `${pal.name} 排队中`;
+            : `备用桶：${pal.name}（容量 ${Math.ceil(sp.capacity)}）`;
           btn.innerHTML = buildBucketSVG(sp);
 
           if (isFront) {
@@ -547,13 +547,6 @@
             });
           }
           colEl.appendChild(btn);
-        }
-
-        if (col.length > VISIBLE_ROWS) {
-          const more = document.createElement('div');
-          more.className = 'col-more-badge';
-          more.textContent = `+${col.length - VISIBLE_ROWS}`;
-          colEl.appendChild(more);
         }
       }
       spoolRackEl.appendChild(colEl);

@@ -1,13 +1,12 @@
 /**
- * Cozy Atelier Audio Engine (Zero External Files · Pure Web Audio API)
- * 1. Continuous ASMR Yarn-Unraveling Layer:
- *    - Warm bandpass-filtered wool-friction rustle ("沙沙抽丝声") modulated smoothly by active threads
- *    - Tactile knitted stitch micro-pops ("一针一针解开声") with organic wood/wool warmth
- *    - Soft upward wool-release "fwip" when a strand finishes
- * 2. Procedural Cozy Studio BGM:
- *    - 8-bar warm Fmaj7/Dm9 acoustic felt-piano + kalimba music-box melody + soft echo reverb
- *    - Auto-starts on first tap/click, pauses automatically when tab/phone is backgrounded
- * 3. Independent SFX & BGM toggles!
+ * Ultra-Soft Hypnotic Atelier Audio Engine (Zero External Files · Pure Web Audio API)
+ * 1. Dreamy Hypnotic Ambient BGM:
+ *    - Slow breathing ~40 BPM warm low-passed velvet sine pads + sparse cushioned felt droplets
+ *    - Zero harsh high harmonics or busy arpeggios — deeply calming, soft, and sleep-inducing
+ * 2. Plush Cashmere Winding & Unraveling ASMR SFX:
+ *    - Warm low-mid velvety wool-glide whisper ("柔软羊绒顺滑缠绕声") + gentle cozy bobbin warmth
+ *    - Cushioned downy wool-brush puffs instead of sharp/stiff clicks
+ * 3. Independent SFX & BGM toggles + auto-pause when backgrounded.
  */
 window.SoundFX = (function () {
   let ctx = null;
@@ -16,10 +15,12 @@ window.SoundFX = (function () {
   let bgmGain = null;
   let echoIn = null;
 
-  // Continuous ASMR wool friction nodes
+  // Continuous plush wool-glide & cozy winding warmth nodes
   let rustleGain = null;
   let rustleFilter = null;
   let rustleSource = null;
+  let bobbinOsc = null;
+  let bobbinGain = null;
 
   let sfxEnabled = true;
   let bgmEnabled = true;
@@ -31,7 +32,7 @@ window.SoundFX = (function () {
   let lastFinishMs = 0;
   let noiseBuffer = null;
 
-  // ---- Audio Context & Cozy Studio Bus Setup ----
+  // ---- Audio Context & Velvet Studio Bus Setup ----
   function initGraph() {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -39,27 +40,27 @@ window.SoundFX = (function () {
     ctx = new AC();
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = 0.92;
+    masterGain.gain.value = 0.88;
     masterGain.connect(ctx.destination);
 
     sfxGain = ctx.createGain();
-    sfxGain.gain.value = sfxEnabled ? 1.0 : 0.0;
+    sfxGain.gain.value = sfxEnabled ? 0.92 : 0.0;
     sfxGain.connect(masterGain);
 
     bgmGain = ctx.createGain();
-    bgmGain.gain.value = bgmEnabled ? 0.42 : 0.0;
+    bgmGain.gain.value = bgmEnabled ? 0.28 : 0.0;
     bgmGain.connect(masterGain);
 
-    // Subtle warm studio echo bus for BGM & chimes
+    // Warm distant lullaby reverb/echo bus (heavily low-passed so nothing ever feels bright or busy)
     echoIn = ctx.createGain();
-    echoIn.gain.value = 0.28;
-    const delay = ctx.createDelay(1.0);
-    delay.delayTime.value = 0.34;
+    echoIn.gain.value = 0.24;
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = 0.48;
     const echoFilter = ctx.createBiquadFilter();
     echoFilter.type = 'lowpass';
-    echoFilter.frequency.value = 1450;
+    echoFilter.frequency.value = 780;
     const echoFeedback = ctx.createGain();
-    echoFeedback.gain.value = 0.32;
+    echoFeedback.gain.value = 0.26;
 
     echoIn.connect(delay);
     delay.connect(echoFilter);
@@ -67,32 +68,33 @@ window.SoundFX = (function () {
     echoFeedback.connect(delay);
     echoFilter.connect(bgmGain);
 
-    // Pre-generate 2 seconds of soft pink-ish wool noise for realistic yarn rustle & stitch snaps
-    const len = ctx.sampleRate * 2;
+    // Pre-generate 3 seconds of ultra-soft brown/pink velvet wool noise (no gritty white hiss!)
+    const len = ctx.sampleRate * 3;
     noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const out = noiseBuffer.getChannelData(0);
-    let b0 = 0, b1 = 0, b2 = 0;
+    let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
     for (let i = 0; i < len; i++) {
       const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-      out[i] = (b0 + b1 + b2 + white * 0.12) * 1.45;
+      b0 = 0.9982 * b0 + white * 0.022;
+      b1 = 0.9910 * b1 + white * 0.026;
+      b2 = 0.9680 * b2 + white * 0.032;
+      b3 = 0.9100 * b3 + white * 0.024;
+      out[i] = (b0 + b1 + b2 + b3) * 1.35;
     }
 
-    // Continuous wool-unraveling rustle channel (silent until activeThreads > 0)
+    // Continuous plush cashmere-glide rustle (warm, pillowy, low-mid velvet whisper)
     rustleSource = ctx.createBufferSource();
     rustleSource.buffer = noiseBuffer;
     rustleSource.loop = true;
 
     rustleFilter = ctx.createBiquadFilter();
     rustleFilter.type = 'bandpass';
-    rustleFilter.frequency.value = 1350;
-    rustleFilter.Q.value = 1.65;
+    rustleFilter.frequency.value = 680;
+    rustleFilter.Q.value = 0.78;
 
     const rustleWarmth = ctx.createBiquadFilter();
     rustleWarmth.type = 'lowpass';
-    rustleWarmth.frequency.value = 3200;
+    rustleWarmth.frequency.value = 1400;
 
     rustleGain = ctx.createGain();
     rustleGain.gain.value = 0.0001;
@@ -102,6 +104,20 @@ window.SoundFX = (function () {
     rustleWarmth.connect(rustleGain);
     rustleGain.connect(sfxGain);
     rustleSource.start();
+
+    // Subtle warm spinning wool-bobbin hum (adds tactile pillowy softness when winding into bucket)
+    bobbinOsc = ctx.createOscillator();
+    bobbinOsc.type = 'sine';
+    bobbinOsc.frequency.value = 174.61; // cozy F3 warmth matching BGM key
+    const bobbinLp = ctx.createBiquadFilter();
+    bobbinLp.type = 'lowpass';
+    bobbinLp.frequency.value = 340;
+    bobbinGain = ctx.createGain();
+    bobbinGain.gain.value = 0.0001;
+    bobbinOsc.connect(bobbinLp);
+    bobbinLp.connect(bobbinGain);
+    bobbinGain.connect(sfxGain);
+    bobbinOsc.start();
 
     return ctx;
   }
@@ -115,7 +131,7 @@ window.SoundFX = (function () {
     return ac;
   }
 
-  // ---- Unlock & Auto-Start BGM on First User Gesture (iOS/Android Safari Friendly!) ----
+  // ---- Unlock & Auto-Start BGM on First User Gesture (iOS/Android Friendly) ----
   function onFirstGesture() {
     const ac = ensureCtx();
     if (ac && bgmEnabled && !bgmStarted) {
@@ -134,7 +150,8 @@ window.SoundFX = (function () {
     document.addEventListener('visibilitychange', () => {
       if (!ctx) return;
       if (document.hidden) {
-        if (rustleGain) rustleGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.05);
+        if (rustleGain) rustleGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
+        if (bobbinGain) bobbinGain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.06);
         ctx.suspend().catch(() => {});
       } else {
         ctx.resume().catch(() => {});
@@ -142,42 +159,42 @@ window.SoundFX = (function () {
     });
   }
 
-  // ---- Cozy Atelier Procedural BGM (8-Bar Warm F-Major Felt-Piano & Kalimba) ----
-  // Frequencies (Hz): gentle cozy craft-shop progression
+  // ---- Dreamy Hypnotic Lullaby BGM (Ultra-Slow Warm Low-Register Fmaj9 Spa Progression) ----
+  // 8 serene bars, 4 slow beats per bar (~760ms per beat = ~3.04s per bar!)
   const CHORDS = [
-    // Bar 1: Fmaj7 (F3, A3, C4, E4)
-    { bass: 174.61, pad: [220.0, 261.63, 329.63], mel: [523.25, null, 659.25, 587.33, 523.25, null, 440.0, null] },
-    // Bar 2: Dm9 (D3, A3, C4, E4)
-    { bass: 146.83, pad: [220.0, 261.63, 329.63], mel: [440.0, null, 523.25, null, 587.33, 523.25, 440.0, null] },
-    // Bar 3: Bbmaj7 (Bb2, F3, A3, D4)
-    { bass: 116.54, pad: [174.61, 220.0, 293.66], mel: [349.23, null, 440.0, 523.25, 587.33, null, 523.25, null] },
-    // Bar 4: C6/9 (C3, G3, A3, D4)
-    { bass: 130.81, pad: [196.0, 220.0, 293.66], mel: [587.33, null, 523.25, 440.0, 392.0, null, null, null] },
-    // Bar 5: Am7 (A2, E3, G3, C4)
-    { bass: 110.0,  pad: [164.81, 196.0, 261.63], mel: [659.25, null, 587.33, 523.25, 440.0, null, 523.25, null] },
-    // Bar 6: Dm7 (D3, F3, A3, C4)
-    { bass: 146.83, pad: [174.61, 220.0, 261.63], mel: [587.33, null, 523.25, null, 440.0, 392.0, 349.23, null] },
-    // Bar 7: Gm9 (G2, F3, A3, D4)
-    { bass: 98.0,   pad: [174.61, 220.0, 293.66], mel: [392.0, null, 440.0, 523.25, 587.33, null, 659.25, null] },
-    // Bar 8: C9sus4 (C3, F3, G3, D4) -> resolves sweetly back to Fmaj7
-    { bass: 130.81, pad: [174.61, 196.0, 293.66], mel: [523.25, null, 440.0, null, 392.0, null, 440.0, null] },
+    // Bar 1: Fmaj9 (warm chest register)
+    { bass: 87.31,  pad: [174.61, 220.0, 261.63], mel: [329.63, null, null, 293.66] },
+    // Bar 2: Dm9
+    { bass: 73.42,  pad: [146.83, 220.0, 261.63], mel: [null, null, 261.63, null] },
+    // Bar 3: Bbmaj7
+    { bass: 116.54, pad: [174.61, 220.0, 293.66], mel: [349.23, null, null, 329.63] },
+    // Bar 4: C6sus4 (gentle dreamy breath)
+    { bass: 130.81, pad: [174.61, 196.0, 293.66], mel: [null, null, 293.66, null] },
+    // Bar 5: Am7
+    { bass: 110.0,  pad: [164.81, 196.0, 261.63], mel: [329.63, null, null, 261.63] },
+    // Bar 6: Dm7
+    { bass: 73.42,  pad: [174.61, 220.0, 261.63], mel: [null, null, 220.0, null] },
+    // Bar 7: Gm9
+    { bass: 98.0,   pad: [174.61, 220.0, 293.66], mel: [293.66, null, null, 329.63] },
+    // Bar 8: C9sus4 -> dissolves seamlessly into Fmaj9
+    { bass: 130.81, pad: [174.61, 196.0, 261.63], mel: [null, null, 261.63, null] },
   ];
 
-  function playBgmNote(freq, dur, vol, wave, lpFreq, sendEcho) {
+  function playSoftPad(freq, dur, vol, attack, lpFreq, sendEcho) {
     if (!ctx || !bgmEnabled || document.hidden) return;
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const filt = ctx.createBiquadFilter();
     const g = ctx.createGain();
 
-    osc.type = wave;
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, now);
 
     filt.type = 'lowpass';
     filt.frequency.setValueAtTime(lpFreq, now);
 
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.035);
+    g.gain.linearRampToValueAtTime(vol, now + attack);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     osc.connect(filt);
@@ -186,51 +203,43 @@ window.SoundFX = (function () {
     if (sendEcho && echoIn) g.connect(echoIn);
 
     osc.start(now);
-    osc.stop(now + dur + 0.05);
+    osc.stop(now + dur + 0.08);
   }
 
   function tickBGM() {
     if (!ctx || !bgmEnabled || ctx.state !== 'running' || document.hidden) return;
-    const barIdx = Math.floor(bgmStep / 8) % CHORDS.length;
-    const beat = bgmStep % 8;
+    const barIdx = Math.floor(bgmStep / 4) % CHORDS.length;
+    const beat = bgmStep % 4;
     const bar = CHORDS[barIdx];
 
-    // Beat 0: warm mellow bass + soft felt-piano chord bloom
+    // Beat 0: slow breathing velvet drone pad (0.65s silky fade-in, 4.4s dreamy decay)
     if (beat === 0) {
-      playBgmNote(bar.bass, 2.7, 0.14, 'sine', 420, false);
+      playSoftPad(bar.bass, 4.5, 0.12, 0.65, 280, false);
       bar.pad.forEach((f, idx) => {
         setTimeout(() => {
-          playBgmNote(f, 2.3, 0.065, 'triangle', 920, true);
-        }, idx * 55);
+          playSoftPad(f, 4.2, 0.052, 0.55, 520, true);
+        }, idx * 140);
       });
     }
-    // Beat 4: subtle mid-bar warm accompaniment chord touch
-    if (beat === 4) {
-      playBgmNote(bar.pad[1], 1.5, 0.045, 'sine', 850, false);
-      playBgmNote(bar.pad[2], 1.5, 0.04, 'triangle', 900, true);
-    }
 
-    // Delicate kalimba / music-box melody note
+    // Sparse cushioned felt-piano lullaby droplet (pure warm sine, zero high sparkle!)
     const melFreq = bar.mel[beat];
     if (melFreq) {
-      const vel = 0.068 + (beat === 0 || beat === 4 ? 0.015 : 0);
-      playBgmNote(melFreq, 0.95, vel, 'sine', 2200, true);
-      // Whisper-soft octave harmonic sparkle for music-box feel
-      playBgmNote(melFreq * 2, 0.32, vel * 0.16, 'sine', 2600, false);
+      playSoftPad(melFreq, 2.3, 0.056, 0.085, 880, true);
     }
 
-    bgmStep = (bgmStep + 1) % (CHORDS.length * 8);
+    bgmStep = (bgmStep + 1) % (CHORDS.length * 4);
   }
 
   function startBGM() {
     if (bgmStarted) return;
     bgmStarted = true;
     tickBGM();
-    bgmTimer = setInterval(tickBGM, 360); // ~83 BPM gentle cozy eighth-notes
+    bgmTimer = setInterval(tickBGM, 760); // ultra-calm hypnotic lullaby breathing pulse!
   }
 
-  // ---- SFX Helpers ----
-  function playSfxTone(freq, duration, type, gainVal, delay = 0, slideTo = null, lpFreq = 3600) {
+  // ---- Cushioned Velvet SFX Helpers ----
+  function playSoftTone(freq, duration, type, gainVal, delay = 0, slideTo = null, lpFreq = 1600, attack = 0.018) {
     if (!sfxEnabled) return;
     const ac = ensureCtx();
     if (!ac) return;
@@ -246,38 +255,44 @@ window.SoundFX = (function () {
     filt.type = 'lowpass';
     filt.frequency.setValueAtTime(lpFreq, now);
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
+    gain.gain.linearRampToValueAtTime(gainVal, now + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
     osc.connect(filt);
     filt.connect(gain);
     gain.connect(sfxGain);
     osc.start(now);
-    osc.stop(now + duration + 0.03);
+    osc.stop(now + duration + 0.04);
   }
 
-  function playFiberSnap(centerFreq, dur, vol) {
+  function playVelvetBrush(centerFreq, dur, vol) {
     if (!sfxEnabled || !noiseBuffer) return;
     const ac = ensureCtx();
     if (!ac) return;
     const now = ac.currentTime;
     const src = ac.createBufferSource();
     src.buffer = noiseBuffer;
-    const offset = Math.random() * 1.6;
+    const offset = Math.random() * 2.2;
 
     const bp = ac.createBiquadFilter();
     bp.type = 'bandpass';
     bp.frequency.setValueAtTime(centerFreq, now);
-    bp.Q.value = 2.4;
+    bp.Q.value = 0.9;
+
+    const lp = ac.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1450, now);
 
     const g = ac.createGain();
     g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(vol, now + 0.004);
+    // Cushioned 16ms soft brush swell -> zero stiff click!
+    g.gain.linearRampToValueAtTime(vol, now + 0.016);
     g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
 
     src.connect(bp);
-    bp.connect(g);
+    bp.connect(lp);
+    lp.connect(g);
     g.connect(sfxGain);
-    src.start(now, offset, dur + 0.02);
+    src.start(now, offset, dur + 0.03);
   }
 
   return {
@@ -291,7 +306,7 @@ window.SoundFX = (function () {
       sfxEnabled = !sfxEnabled;
       const ac = ensureCtx();
       if (ac && sfxGain) {
-        sfxGain.gain.setTargetAtTime(sfxEnabled ? 1.0 : 0.0, ac.currentTime, 0.04);
+        sfxGain.gain.setTargetAtTime(sfxEnabled ? 0.92 : 0.0, ac.currentTime, 0.06);
       }
       return sfxEnabled;
     },
@@ -299,14 +314,13 @@ window.SoundFX = (function () {
       bgmEnabled = !bgmEnabled;
       const ac = ensureCtx();
       if (ac && bgmGain) {
-        bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.42 : 0.0, ac.currentTime, 0.08);
+        bgmGain.gain.setTargetAtTime(bgmEnabled ? 0.28 : 0.0, ac.currentTime, 0.14);
       }
       if (bgmEnabled && !bgmStarted) {
         startBGM();
       }
       return bgmEnabled;
     },
-    // Backwards-compatible alias
     isMuted() {
       return !sfxEnabled;
     },
@@ -315,102 +329,102 @@ window.SoundFX = (function () {
     },
 
     /**
-     * Smoothly drive the continuous ASMR wool-friction rustle ("拆毛线沙沙声")
-     * Call once per frame with number of actively pulling yarn threads!
+     * Smoothly drive the plush velvety wool-winding whisper ("柔软羊绒缠绕沙沙声")
      */
     setUnravelActivity(activeThreadCount) {
       if (!ctx || !rustleGain || !rustleFilter) return;
       const now = ctx.currentTime;
       if (!sfxEnabled || activeThreadCount <= 0) {
-        rustleGain.gain.setTargetAtTime(0.0001, now, 0.06);
+        rustleGain.gain.setTargetAtTime(0.0001, now, 0.12);
+        if (bobbinGain) bobbinGain.gain.setTargetAtTime(0.0001, now, 0.12);
         return;
       }
-      const intensity = Math.min(1, 0.35 + activeThreadCount * 0.22);
-      rustleGain.gain.setTargetAtTime(0.11 * intensity, now, 0.05);
-      // Gently sway filter frequency for organic woven wool texture
-      const sway = 1280 + Math.sin(now * 9.5) * 260 + activeThreadCount * 110;
-      rustleFilter.frequency.setTargetAtTime(sway, now, 0.07);
+      const intensity = Math.min(1, 0.36 + activeThreadCount * 0.20);
+      rustleGain.gain.setTargetAtTime(0.065 * intensity, now, 0.10);
+      // Gentle slow organic cashmere sway (low-mid warm velvet band)
+      const sway = 650 + Math.sin(now * 4.2) * 115 + activeThreadCount * 42;
+      rustleFilter.frequency.setTargetAtTime(sway, now, 0.11);
+
+      if (bobbinGain && bobbinOsc) {
+        bobbinGain.gain.setTargetAtTime(0.015 * intensity, now, 0.14);
+        bobbinOsc.frequency.setTargetAtTime(174.61 + Math.sin(now * 2.8) * 6, now, 0.12);
+      }
     },
 
-    // Tactile knitted stitch-by-stitch unpicking micro-pop ("哒哒解线针脚感")
+    // Downy, cushioned wool-winding micro-brush (soft & plush, zero stiff clicking!)
     yarnStitchPop(combo = 1) {
       if (!sfxEnabled) return;
       const ac = ensureCtx();
       if (!ac) return;
       const nowMs = performance.now();
-      if (nowMs - lastStitchPopMs < 72) return;
+      if (nowMs - lastStitchPopMs < 128) return;
       lastStitchPopMs = nowMs;
 
-      // 1. Subtle dry wool-fiber tug snap (the real "unpicking yarn" ASMR bite!)
-      playFiberSnap(2100 + Math.random() * 700, 0.028, 0.14);
+      // 1. Pillowy cashmere fiber brush glide
+      playVelvetBrush(780 + Math.random() * 240, 0.068, 0.052);
 
-      // 2. Soft muted wooden-kalimba micro-pop climbing a cozy F-major pentatonic scale
-      const scale = [349.23, 392.0, 440.0, 523.25, 587.33, 698.46, 783.99, 880.0];
-      const idx = Math.min(scale.length - 1, Math.floor((combo % 48) / 6));
-      const freq = scale[idx] * (0.985 + Math.random() * 0.03);
-      playSfxTone(freq, 0.055, 'triangle', 0.042, 0, freq * 1.09, 1900);
+      // 2. Whisper-soft muted felt-marimba warm droplet (F-major pentatonic)
+      const scale = [261.63, 293.66, 329.63, 349.23, 392.0, 440.0, 523.25];
+      const idx = Math.min(scale.length - 1, Math.floor((combo % 42) / 6));
+      const freq = scale[idx] * (0.99 + Math.random() * 0.02);
+      playSoftTone(freq, 0.11, 'sine', 0.024, 0, freq * 1.04, 920, 0.022);
     },
 
-    // Soft wool-release "fwip" when a single yarn strand finishes unraveling
+    // Soft velvety wool tuck when a continuous strand finishes winding into the bucket
     strandFinish() {
       if (!sfxEnabled) return;
       const nowMs = performance.now();
-      if (nowMs - lastFinishMs < 110) return;
+      if (nowMs - lastFinishMs < 150) return;
       lastFinishMs = nowMs;
-      playFiberSnap(2600, 0.048, 0.12);
-      playSfxTone(520, 0.065, 'sine', 0.032, 0, 740, 2200);
+      playVelvetBrush(920, 0.085, 0.048);
+      playSoftTone(392.0, 0.14, 'sine', 0.028, 0, 523.25, 1100, 0.024);
     },
 
-    // Backwards-compatible alias
     yarnTick(combo = 1) {
       this.yarnStitchPop(combo);
     },
 
-    // Warm walnut wooden bucket pick-up "tok"
+    // Soft rounded wooden bucket tap
     spoolPick() {
-      playSfxTone(310, 0.08, 'triangle', 0.16, 0, 480, 1800);
-      playSfxTone(620, 0.048, 'sine', 0.065, 0.015, 790, 2400);
+      playSoftTone(280, 0.10, 'sine', 0.10, 0, 410, 1100, 0.012);
+      playSoftTone(523.25, 0.08, 'sine', 0.036, 0.018, 620, 1400, 0.016);
     },
 
-    // Soft damped wooden thud (belt full)
+    // Gentle cushioned low thud (belt full)
     bump() {
-      playSfxTone(165, 0.13, 'sine', 0.14, 0, 115, 700);
+      playSoftTone(150, 0.15, 'sine', 0.10, 0, 108, 480, 0.016);
     },
 
-    // 3-in-1 Golden Master Basket Merge! Warm cozy harp arpeggio
+    // 3-in-1 Golden Master Basket Merge! Warm dreamy harp bloom
     merge() {
-      const notes = [523.25, 659.25, 783.99, 1046.5];
+      const notes = [349.23, 440.0, 523.25, 659.25];
       notes.forEach((n, i) => {
-        playSfxTone(n, 0.28, 'triangle', 0.12, i * 0.055, null, 2800);
-        playSfxTone(n * 2, 0.16, 'sine', 0.045, i * 0.055 + 0.01, null, 3400);
+        playSoftTone(n, 0.42, 'sine', 0.085, i * 0.07, null, 1500, 0.026);
       });
     },
 
-    // Yarn bucket completely full & cleared off belt
+    // Yarn bucket completely full & softly tucked away
     spoolDone() {
-      playSfxTone(659.25, 0.12, 'sine', 0.09, 0, null, 2800);
-      playSfxTone(987.77, 0.22, 'triangle', 0.1, 0.055, null, 3000);
+      playSoftTone(440.0, 0.18, 'sine', 0.062, 0, null, 1400, 0.022);
+      playSoftTone(659.25, 0.28, 'sine', 0.068, 0.075, null, 1600, 0.025);
     },
 
-    // Hidden Layer 0 embroidery revealed!
     layerReveal() {
-      playSfxTone(440, 0.22, 'sine', 0.09, 0, null, 2400);
-      playSfxTone(554.37, 0.22, 'sine', 0.09, 0.075, null, 2600);
-      playSfxTone(659.25, 0.3, 'triangle', 0.1, 0.15, null, 2800);
+      playSoftTone(349.23, 0.28, 'sine', 0.065, 0, null, 1300, 0.025);
+      playSoftTone(440.0, 0.30, 'sine', 0.065, 0.09, null, 1400, 0.025);
+      playSoftTone(523.25, 0.38, 'sine', 0.072, 0.18, null, 1500, 0.028);
     },
 
-    // Power-up activation
     powerup() {
-      playSfxTone(493.88, 0.11, 'triangle', 0.11, 0, 739.99, 2400);
-      playSfxTone(739.99, 0.18, 'sine', 0.1, 0.07, 987.77, 2800);
+      playSoftTone(392.0, 0.16, 'sine', 0.075, 0, 523.25, 1400, 0.018);
+      playSoftTone(587.33, 0.24, 'sine', 0.072, 0.08, 698.46, 1500, 0.022);
     },
 
-    // Victory music-box fanfare (F major!)
+    // Gentle warm music-box victory chime
     victory() {
-      const melody = [523.25, 587.33, 659.25, 698.46, 880.0, 1046.5];
+      const melody = [349.23, 440.0, 523.25, 587.33, 659.25, 783.99];
       melody.forEach((n, i) => {
-        playSfxTone(n, 0.38, 'triangle', 0.12, i * 0.095, null, 3000);
-        playSfxTone(n * 2, 0.2, 'sine', 0.038, i * 0.095 + 0.02, null, 3400);
+        playSoftTone(n, 0.52, 'sine', 0.082, i * 0.11, null, 1700, 0.028);
       });
     },
   };

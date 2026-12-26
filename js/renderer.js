@@ -17,6 +17,57 @@ window.YarnRenderer = (function () {
     const layerDirty = [true, true, true];
     const lastLayerPaint = [0, 0, 0];
 
+    // Adaptive NON-WHITE studio woven linen backing (dynamically chosen per level to maximize
+    // CIE Lab distance from EVERY yarn color in the level — never collides with white or any yarn!)
+    const BACKING_CANDIDATES = [
+      { top: '#6D5847', mid: '#614D3D', bot: '#534133', grid: 'rgba(255, 240, 220, 0.085)', rgb: [97, 77, 61] },   // Warm Walnut Linen
+      { top: '#B99873', mid: '#AC8B66', bot: '#9B7B57', grid: 'rgba(64, 42, 22, 0.11)',     rgb: [172, 139, 102] }, // Toasted Kraft Linen
+      { top: '#4B5564', mid: '#414A58', bot: '#363E4B', grid: 'rgba(235, 244, 255, 0.08)',  rgb: [65, 74, 88] },    // Studio Slate Linen
+      { top: '#5D6E5F', mid: '#526254', bot: '#465548', grid: 'rgba(240, 255, 242, 0.08)',  rgb: [82, 98, 84] },    // Botanical Moss Linen
+      { top: '#6D5462', mid: '#604956', bot: '#523D49', grid: 'rgba(255, 238, 248, 0.08)',  rgb: [96, 73, 86] },    // Atelier Plum-Taupe
+      { top: '#8B7B6B', mid: '#7E6E5F', bot: '#6E5F51', grid: 'rgba(255, 246, 234, 0.085)', rgb: [126, 110, 95] },  // Warm Stone Linen
+    ];
+    let activeBacking = BACKING_CANDIDATES[0];
+
+    function hexToRgb(hex) {
+      const c = (hex || '#888888').replace('#', '');
+      return [parseInt(c.slice(0, 2), 16) || 0, parseInt(c.slice(2, 4), 16) || 0, parseInt(c.slice(4, 6), 16) || 0];
+    }
+
+    function rgbToLab(rgb) {
+      let [R, G, B] = rgb.map((v) => {
+        v /= 255;
+        return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+      });
+      let X = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
+      let Y = R * 0.2126 + G * 0.7152 + B * 0.0722;
+      let Z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
+      [X, Y, Z] = [X, Y, Z].map((v) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116));
+      return [116 * Y - 16, 500 * (X - Y), 200 * (Y - Z)];
+    }
+
+    function setLevelBacking(palHexList) {
+      const palLabs = (palHexList || []).map((h) => rgbToLab(hexToRgb(h)));
+      let bestCand = BACKING_CANDIDATES[0];
+      let bestMinDE = -1;
+      for (const cand of BACKING_CANDIDATES) {
+        const cLab = rgbToLab(cand.rgb);
+        let minDE = 999;
+        for (const pl of palLabs) {
+          const d = Math.hypot(cLab[0] - pl[0], cLab[1] - pl[1], cLab[2] - pl[2]);
+          if (d < minDE) minDE = d;
+        }
+        if (minDE > bestMinDE) {
+          bestMinDE = minDE;
+          bestCand = cand;
+        }
+      }
+      activeBacking = bestCand;
+      if (linenCanvas.width > 0 && linenCanvas.height > 0) {
+        renderLinenTexture();
+      }
+    }
+
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
     let viewW = 440;
     let viewH = 500;
@@ -100,7 +151,7 @@ window.YarnRenderer = (function () {
       };
     }
 
-    // ---- Fine Museum Linen Backing Fabric ----
+    // ---- Distinct Non-White Woven Linen Backing Fabric (Revealed as Yarn Unravels!) ----
     function renderLinenTexture() {
       const w = linenCanvas.width;
       const h = linenCanvas.height;
@@ -108,15 +159,15 @@ window.YarnRenderer = (function () {
       linenCtx.clearRect(0, 0, w, h);
 
       const grad = linenCtx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, '#fcf8f1');
-      grad.addColorStop(0.5, '#f6efe4');
-      grad.addColorStop(1, '#ede3d4');
+      grad.addColorStop(0, activeBacking.top);
+      grad.addColorStop(0.5, activeBacking.mid);
+      grad.addColorStop(1, activeBacking.bot);
       linenCtx.fillStyle = grad;
       linenCtx.fillRect(0, 0, w, h);
 
-      // Fine evenweave embroidery linen cross-grain
-      const step = Math.max(4, Math.round(4.5 * dpr));
-      linenCtx.strokeStyle = 'rgba(164, 134, 102, 0.11)';
+      // Fine evenweave embroidery cloth cross-grain texture
+      const step = Math.max(4, Math.round(4.8 * dpr));
+      linenCtx.strokeStyle = activeBacking.grid;
       linenCtx.lineWidth = Math.max(0.8, dpr * 0.55);
       linenCtx.beginPath();
       for (let x = 0; x < w; x += step) {
@@ -130,7 +181,7 @@ window.YarnRenderer = (function () {
       linenCtx.stroke();
 
       // Delicate woven inner shadow border
-      linenCtx.strokeStyle = 'rgba(104, 72, 42, 0.16)';
+      linenCtx.strokeStyle = 'rgba(26, 16, 10, 0.24)';
       linenCtx.lineWidth = 7 * dpr;
       linenCtx.strokeRect(0, 0, w, h);
       linenCtx.restore();
@@ -300,12 +351,16 @@ window.YarnRenderer = (function () {
       if (ms <= 20) return;
 
       ctx.save();
-      // Even-odd clip to draw woven linen passe-partout mat band covering outer edges
+      // Even-odd clip to draw warm parchment passe-partout mat frame cleanly framing the tapestry
       ctx.beginPath();
       ctx.rect(innerX, innerY, innerSize, innerSize);
       ctx.rect(mx, my, ms, ms);
       ctx.clip('evenodd');
-      ctx.drawImage(linenCanvas, innerX, innerY, innerSize, innerSize);
+      const matGrad = ctx.createLinearGradient(innerX, innerY, innerX + innerSize, innerY + innerSize);
+      matGrad.addColorStop(0, '#f7efe3');
+      matGrad.addColorStop(1, '#e9dcc9');
+      ctx.fillStyle = matGrad;
+      ctx.fillRect(innerX, innerY, innerSize, innerSize);
       ctx.restore();
 
       // Subtle bevel edge along the mat window opening
@@ -503,8 +558,8 @@ window.YarnRenderer = (function () {
         ctx.arc(0, -2, r + 9 + pulse * 2, 0, Math.PI * 2);
         ctx.fill();
 
-        // Lush coiled yarn dome mounding above golden basket
-        drawCoiledYarnDome(0, -9, r * 0.9, pal, spool.spinPhase || 0, true);
+        // Lush plush coiled yarn dome mounding above golden basket
+        drawCoiledYarnDome(0, -9, r * 0.92, pal, spool.spinPhase || 0, true, isPulling, timeSec);
 
         // Vivid yarn-colored master bucket body so its color stays 100% unmistakable at a glance!
         ctx.beginPath();
@@ -559,8 +614,8 @@ window.YarnRenderer = (function () {
         // ---- REFINED CERAMIC & WALNUT YARN BUCKET ("线桶") ----
         const domeR = 14 + filled * 3.5;
 
-        // Plump wound yarn mound peeking cleanly out of bucket top!
-        drawCoiledYarnDome(0, -10, domeR, pal, spool.spinPhase || 0, false);
+        // Plump plush wound yarn mound peeking softly out of bucket top!
+        drawCoiledYarnDome(0, -10, domeR, pal, spool.spinPhase || 0, false, isPulling, timeSec);
 
         // Tapered bucket body tinted softly with its color band
         ctx.beginPath();
@@ -619,39 +674,56 @@ window.YarnRenderer = (function () {
       ctx.restore();
     }
 
-    function drawCoiledYarnDome(cx, cy, r, pal, spinPhase, isMega) {
+    function drawCoiledYarnDome(cx, cy, r, pal, spinPhase, isMega, isPulling = false, timeSec = 0) {
       ctx.save();
-      const grad = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, 2, cx, cy, r);
+      // Gentle plush wool breathing squish when yarn is softly winding into the mound
+      const squishX = isPulling ? 1 + Math.sin(timeSec * 9) * 0.032 : 1;
+      const squishY = isPulling ? 1 - Math.sin(timeSec * 9) * 0.025 : 1;
+      ctx.translate(cx, cy);
+      ctx.scale(squishX, squishY);
+
+      // Soft fuzzy cashmere halo edge (no harsh wire outline!)
+      ctx.beginPath();
+      ctx.arc(0, 0, r + 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = pal.light;
+      ctx.globalAlpha = 0.28;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      const grad = ctx.createRadialGradient(-r * 0.28, -r * 0.34, 1.5, 0, 0, r);
       grad.addColorStop(0, pal.light);
-      grad.addColorStop(0.65, pal.base);
+      grad.addColorStop(0.62, pal.base);
       grad.addColorStop(1, pal.dark);
       ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fillStyle = grad;
       ctx.fill();
-      ctx.strokeStyle = pal.dark;
-      ctx.lineWidth = 0.9;
-      ctx.stroke();
 
-      // Fine spinning diagonal wrapped yarn lines clipped inside dome
+      // Soft layered curving wool coils wrapping tenderly around the fluffy yarn mound
       ctx.beginPath();
-      ctx.arc(cx, cy, r - 0.8, 0, Math.PI * 2);
+      ctx.arc(0, 0, r - 0.3, 0, Math.PI * 2);
       ctx.clip();
-      const shift = Math.sin(spinPhase) * 2.4;
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
-      ctx.lineWidth = isMega ? 2.1 : 1.7;
+      const shift = Math.sin(spinPhase * 0.8) * 3.0;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.34)';
+      ctx.lineWidth = isMega ? 2.4 : 2.0;
       for (let k = -2; k <= 2; k++) {
         ctx.beginPath();
-        ctx.arc(cx + k * 5.5 + shift, cy - 3, r * 0.85, 0.25, Math.PI * 0.92);
+        ctx.arc(k * 5.2 + shift, -3.5, r * 0.9, 0.22, Math.PI * 0.9);
         ctx.stroke();
       }
-      ctx.strokeStyle = 'rgba(42, 22, 10, 0.16)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(42, 22, 10, 0.11)';
+      ctx.lineWidth = 1.6;
       for (let k = -2; k <= 2; k++) {
         ctx.beginPath();
-        ctx.arc(cx + k * 5.5 - shift, cy + 7, r * 0.82, Math.PI * 1.08, Math.PI * 1.88);
+        ctx.arc(k * 5.2 - shift, 6.5, r * 0.85, Math.PI * 1.06, Math.PI * 1.9);
         ctx.stroke();
       }
+      // Extra soft silk top sheen tuft
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.25, -r * 0.32, r * 0.38, r * 0.22, -0.35, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+      ctx.fill();
       ctx.restore();
     }
 
@@ -679,41 +751,48 @@ window.YarnRenderer = (function () {
       ctx.restore();
     }
 
-    // ---- HERO VISUAL: ASMR Crimped Knit-Wave Live Yarn Threads (Tapestry -> Bucket Eyelet!) ----
+    // ---- HERO VISUAL: Plush, Downy, Supple Cashmere Yarn Winding Smoothly into Bucket! ----
     function drawActiveThreads(threads, timeSec) {
       for (let i = 0; i < threads.length; i++) {
         const th = threads[i];
         const pal = YARN_PALETTE[th.color] || YARN_PALETTE.cream;
         const from = artToScreen(th.tipX, th.tipY);
-        const to = { x: th.spoolX, y: th.spoolY - (th.isMega ? 24 : 21) };
+        const eyelet = { x: th.spoolX, y: th.spoolY - (th.isMega ? 24 : 21) };
+        const domeCenter = { x: th.spoolX, y: th.spoolY - (th.isMega ? 10 : 11) };
 
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
+        const dx = eyelet.x - from.x;
+        const dy = eyelet.y - from.y;
         const dist = Math.max(12, Math.hypot(dx, dy));
-        // Unit normal perpendicular to thread direction for organic crimped wool wave
         const nx = -dy / dist;
         const ny = dx / dist;
 
-        // Build smooth multi-point crimped wool path: curly knit-memory near peeling tip, taut near bucket!
-        const SEGS = 22;
+        // Supple, gentle silk-drape catenary + languid soft wool curl (never stiff wire jitter!)
+        const SEGS = 24;
         const pts = [];
-        const lagX = -10;
+        const lagX = -11;
+        const sagY = Math.min(20, dist * 0.085);
         for (let s = 0; s <= SEGS; s++) {
           const t = s / SEGS;
-          // Graceful gentle trailing bow
-          const bow = Math.sin(t * Math.PI) * lagX;
-          const bx = from.x + dx * t + bow;
-          const by = from.y + dy * t + Math.sin(t * Math.PI) * 7;
+          const arch = Math.sin(t * Math.PI);
+          // Graceful trailing gravity curve
+          const bx = from.x + dx * t + arch * lagX;
+          const by = from.y + dy * t + arch * sagY;
 
-          // Freshly-unraveled wool crimp waves strong near top (t~0.08..0.55), straightening smoothly toward bucket (t->1)
-          const env = Math.sin(t * Math.PI) * Math.pow(1 - t, 1.15);
-          const crimp = Math.sin(t * 24 - timeSec * 18 + th.strandId * 1.7) * 5.8 * env;
-          const gentleSway = Math.sin(timeSec * 11 + th.strandId) * 2.2 * Math.sin(t * Math.PI);
+          // Languid plush wool crimp near unstitching tip, flowing gently into supple curve near bucket
+          const env = arch * Math.pow(1 - t, 1.05);
+          const crimp = Math.sin(t * 13.5 - timeSec * 9.2 + th.strandId * 1.7) * 4.2 * env;
+          const breathSway = Math.sin(timeSec * 5.2 + th.strandId) * 3.0 * arch;
           pts.push({
-            x: bx + nx * (crimp + gentleSway),
-            y: by + ny * (crimp + gentleSway),
+            x: bx + nx * (crimp + breathSway),
+            y: by + ny * (crimp + breathSway),
           });
         }
+        // Soft curling coil wrapping gently from the eyelet right into the plush spinning yarn mound!
+        const coilAngle = Math.sin(timeSec * 7.5 + th.strandId) * 6.5;
+        pts.push(
+          { x: eyelet.x + coilAngle * 0.55, y: (eyelet.y + domeCenter.y) * 0.5 + 1.5 },
+          { x: domeCenter.x + coilAngle, y: domeCenter.y + 1.5 }
+        );
 
         const traceThread = () => {
           ctx.beginPath();
@@ -730,59 +809,62 @@ window.YarnRenderer = (function () {
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
 
-        // 1. Crisp 3D cast drop-shadow so EVEN ivory/cream threads stand out vividly
+        // 1. Soft diffused velvet shadow (gives depth without any harsh dark wire border!)
         ctx.save();
-        ctx.shadowColor = 'rgba(42, 24, 10, 0.4)';
-        ctx.shadowBlur = 5.5;
-        ctx.shadowOffsetX = 2;
-        ctx.shadowOffsetY = 4.5;
+        ctx.shadowColor = 'rgba(42, 24, 12, 0.22)';
+        ctx.shadowBlur = 7.5;
+        ctx.shadowOffsetX = 1.5;
+        ctx.shadowOffsetY = 4;
         traceThread();
-        ctx.strokeStyle = pal.dark;
-        ctx.lineWidth = 5.2;
+        ctx.strokeStyle = pal.base;
+        ctx.lineWidth = 4.2;
         ctx.stroke();
         ctx.restore();
 
-        // 2. Main vivid braided yarn strand
+        // 2. Downy cashmere fuzzy wool halo around the strand
+        traceThread();
+        ctx.strokeStyle = pal.light;
+        ctx.globalAlpha = 0.30;
+        ctx.lineWidth = 6.8;
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        // 3. Plush supple merino yarn body
         traceThread();
         ctx.strokeStyle = pal.base;
-        ctx.lineWidth = 3.8;
+        ctx.lineWidth = 4.0;
         ctx.stroke();
 
-        // 3. Flowing silk-ply highlight dashes visibly gliding down into the bucket!
+        // 4. Delicate silky braided ply sheen flowing tenderly into the yarn ball
         traceThread();
-        ctx.setLineDash([5, 6]);
-        ctx.lineDashOffset = -timeSec * 125;
+        ctx.setLineDash([4.5, 5.5]);
+        ctx.lineDashOffset = -timeSec * 84;
         ctx.strokeStyle = pal.light;
-        ctx.lineWidth = 1.9;
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 1.75;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // 4. Tactile ASMR unstitching glow halo & soft curling loose-tip loop on the tapestry!
-        const tipPulse = 6.2 + Math.sin(timeSec * 14 + i) * 1.5;
+        // 5. Soft downy unstitching fluff tuft on tapestry (no hard dark wire ring!)
+        const tipPulse = 5.8 + Math.sin(timeSec * 8 + i) * 1.2;
         ctx.beginPath();
-        ctx.arc(from.x, from.y, tipPulse + 3, 0, Math.PI * 2);
+        ctx.arc(from.x, from.y, tipPulse + 2.5, 0, Math.PI * 2);
         ctx.fillStyle = pal.glow;
-        ctx.globalAlpha = 0.34;
+        ctx.globalAlpha = 0.32;
         ctx.fill();
 
-        ctx.globalAlpha = 0.88;
+        ctx.globalAlpha = 0.85;
         ctx.beginPath();
-        ctx.arc(from.x, from.y, 4.4, 0, Math.PI * 2);
+        ctx.arc(from.x, from.y, 3.6, 0, Math.PI * 2);
         ctx.fillStyle = pal.light;
         ctx.fill();
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = pal.dark;
-        ctx.stroke();
 
-        // 5. Crisp tension knot entering the bucket's brass eyelet
-        ctx.globalAlpha = 1;
+        // 6. Soft plush curl tucking into the bucket yarn mound
+        ctx.globalAlpha = 0.82;
         ctx.beginPath();
-        ctx.arc(to.x, to.y, 2.7, 0, Math.PI * 2);
+        ctx.arc(eyelet.x, eyelet.y, 2.5, 0, Math.PI * 2);
         ctx.fillStyle = pal.light;
         ctx.fill();
-        ctx.strokeStyle = pal.dark;
-        ctx.lineWidth = 1;
-        ctx.stroke();
 
         ctx.restore();
       }
@@ -914,6 +996,7 @@ window.YarnRenderer = (function () {
     return {
       resize,
       render,
+      setLevelBacking,
       artToScreen,
       beltUtoScreen,
       getLayout: () => layout,

@@ -261,11 +261,11 @@ button {
   color: #c85234;
 }
 
-/* Main Stage (Larger Tapestry Showcase + Conveyor Belt) */
+/* Main Stage (Responsive Tapestry Showcase + Conveyor Belt that NEVER clips mobile rack!) */
 .stage-wrap {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 320px;
+  flex: 1 1 0;
+  min-height: 210px;
   width: 100%;
   border-radius: 18px;
   overflow: hidden;
@@ -388,10 +388,10 @@ button {
   color: #8f5724;
 }
 
-/* 5-Column Yarn Bucket Rack */
+/* 5-Column Full-Color Yarn Bucket Rack (All backup buckets clearly visible in full vivid color!) */
 .rack-section {
-  flex-shrink: 0;
-  padding: 7px 7px 5px;
+  flex: 0 0 auto;
+  padding: 6px 6px 5px;
   border-radius: 16px;
   background: linear-gradient(180deg, #ede1d1 0%, #e1d0ba 100%);
   border: 1.5px solid rgba(176, 138, 100, 0.46);
@@ -402,6 +402,23 @@ button {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 5px;
+  max-height: clamp(168px, 28dvh, 250px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(156, 118, 80, 0.45) transparent;
+}
+
+.spool-rack::-webkit-scrollbar {
+  width: 4px;
+}
+
+.spool-rack::-webkit-scrollbar-thumb {
+  background: rgba(156, 118, 80, 0.45);
+  border-radius: 999px;
 }
 
 .rack-col {
@@ -409,34 +426,39 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 3px;
-  min-height: 168px;
-  padding: 3px 2px;
+  min-height: 154px;
+  padding: 3px 2px 4px;
   border-radius: 11px;
-  background: rgba(255, 251, 245, 0.48);
-  border: 1px solid rgba(182, 146, 108, 0.24);
+  background: rgba(255, 251, 245, 0.56);
+  border: 1px solid rgba(182, 146, 108, 0.28);
 }
 
 .spool-card {
   position: relative;
   width: 100%;
-  height: 40px;
+  flex-shrink: 0;
   border: none;
   background: transparent;
   padding: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1), opacity 0.2s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
 .spool-card.is-front {
-  height: 50px;
+  height: 52px;
   cursor: pointer;
+  padding-bottom: 4px;
+  margin-bottom: 2px;
+  border-radius: 9px;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: 0 2px 6px rgba(96, 62, 32, 0.14), inset 0 0 0 1.2px rgba(196, 152, 104, 0.42);
 }
 
 @media (hover: hover) {
   .spool-card.is-front:hover {
-    transform: translateY(-3px) scale(1.06);
+    transform: translateY(-2px) scale(1.05);
   }
 }
 
@@ -444,15 +466,16 @@ button {
   transform: translateY(1px) scale(0.96);
 }
 
+/* Keep full vivid color on locked Row-0 buckets so colors stay 100% identifiable; lock badge signals status! */
 .spool-card.is-front.is-locked {
-  filter: saturate(0.65) brightness(0.97);
+  background: rgba(247, 239, 228, 0.85);
 }
 
 .spool-card.is-front.is-locked::after {
   content: "🔒";
   position: absolute;
-  top: 0;
-  right: 6px;
+  top: 1px;
+  right: 3px;
   width: 15px;
   height: 15px;
   font-size: 9px;
@@ -460,29 +483,29 @@ button {
   text-align: center;
   border-radius: 50%;
   background: rgba(255, 253, 249, 0.96);
-  box-shadow: 0 1px 4px rgba(68, 42, 20, 0.28);
+  box-shadow: 0 1px 4px rgba(68, 42, 20, 0.3);
   pointer-events: none;
 }
 
-.spool-card.is-queued {
-  opacity: 0.72;
-  filter: saturate(0.75) brightness(0.95);
+/* ALL backup buckets keep 100% FULL VIVID YARN COLOR (zero greyed-out opacity/desaturation!) */
+.spool-card.is-backup {
+  height: 36px;
+  opacity: 1;
+  filter: none;
   pointer-events: none;
-  transform: scale(0.86);
 }
 
-.spool-card.is-deep {
-  opacity: 0.46;
-  filter: saturate(0.58) brightness(0.92);
-  pointer-events: none;
-  transform: scale(0.78);
+.spool-card.is-backup .spool-svg {
+  width: 44px;
+  height: 39px;
+  filter: drop-shadow(0 1.5px 2px rgba(68, 42, 20, 0.18));
 }
 
 .spool-svg {
-  width: 56px;
-  height: 50px;
+  width: 52px;
+  height: 46px;
   overflow: visible;
-  filter: drop-shadow(0 3px 3px rgba(68, 42, 20, 0.2));
+  filter: drop-shadow(0 3px 3px rgba(68, 42, 20, 0.22));
 }
 
 .col-more-badge {
@@ -907,17 +930,33 @@ button {
 }
 
 @media (max-height: 700px) {
-  .rack-col {
-    min-height: 148px;
+  .game-shell {
+    gap: 4px;
+    padding-top: calc(5px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
   }
-  .spool-card {
-    height: 34px;
+  .spool-rack {
+    max-height: clamp(148px, 27dvh, 185px);
+  }
+  .rack-col {
+    min-height: 140px;
   }
   .spool-card.is-front {
-    height: 44px;
+    height: 45px;
+  }
+  .spool-card.is-backup {
+    height: 32px;
+  }
+  .spool-card.is-backup .spool-svg {
+    width: 39px;
+    height: 34px;
   }
   .spool-svg {
-    width: 48px;
-    height: 44px;
+    width: 46px;
+    height: 41px;
+  }
+  .powerup-btn {
+    padding: 6px 6px;
+    font-size: 11.5px;
   }
 }
