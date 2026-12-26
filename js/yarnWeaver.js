@@ -9,10 +9,10 @@ window.YarnWeaver = (function () {
   const CANVAS_SIZE = 480;
   const MARGIN = 18;
   const WEAVE_W = CANVAS_SIZE - MARGIN * 2; // 444px
-  const ROWS = 80;                          // 80 silky fine rows across hoop
-  const ROW_STEP = WEAVE_W / ROWS;          // 5.55px
-  const YARN_WIDTH = 5.95;
-  const UNITS_PER_PX = 0.082;               // ~2900-3400 total units per level
+  const ROWS = 108;                         // 108 ultra-fine silky embroidery rows for razor-sharp details!
+  const ROW_STEP = WEAVE_W / ROWS;          // 4.11px
+  const YARN_WIDTH = 4.42;                  // refined fine silk-merino thread gauge
+  const UNITS_PER_PX = 0.062;               // keeps total level units balanced at ~2900-3250
 
   function decodeRLEGrid(levelDef) {
     const G = levelDef.g || 96;
@@ -67,12 +67,11 @@ window.YarnWeaver = (function () {
       const steps = Math.max(2, Math.ceil(runLen / 11));
       const phase = sp.r * 0.38;
 
-      // Connect previous row to this row with a graceful curved U-turn loop along the contour!
+      // Connect previous row to this row with a flush smooth rounded turn (ZERO sawtooth outward bulge!)
       if (i > 0 && pts.length > 0) {
         const prev = pts[pts.length - 1];
         const midY = (prev.y + sp.yBase) * 0.5;
-        const bulge = goRight ? -1.8 : 1.8; // tiny gentle outward curve on the U-turn
-        const turnX = (prev.x + xA) * 0.5 + bulge;
+        const turnX = (prev.x + xA) * 0.5;
         pts.push({
           x: Math.max(MARGIN, Math.min(CANVAS_SIZE - MARGIN, turnX)),
           y: midY,
@@ -82,9 +81,9 @@ window.YarnWeaver = (function () {
       for (let k = 0; k <= steps; k++) {
         const t = k / steps;
         const x = xA + (xB - xA) * t;
-        // Soft subtle silk-stitch wave (damped at row turns so U-turns sit ultra clean)
+        // Very subtle silk-stitch wave (damped at row ends so silhouettes stay ultra crisp & smooth)
         const waveEnv = Math.sin(t * Math.PI);
-        const y = sp.yBase + Math.sin(x * 0.032 + phase) * 0.72 * waveEnv;
+        const y = sp.yBase + Math.sin(x * 0.036 + phase) * 0.45 * waveEnv;
         pts.push({ x, y });
       }
     }
@@ -127,12 +126,12 @@ window.YarnWeaver = (function () {
         let xStart = MARGIN + Math.max(0, leftEdge) * cellW;
         let xEnd = MARGIN + Math.min(G, rightEdge) * cellW;
 
-        // Clean inner cap inset between neighboring color regions so edges kiss smoothly
-        const capInset = 0.95;
+        // Delicate inner cap inset between neighboring color regions so contours kiss crisply without jagged bleed
+        const capInset = 0.55;
         if (xCell > 0) xStart += capInset;
         if (xEndCell < G) xEnd -= capInset;
 
-        if (xEnd - xStart >= 2.8) {
+        if (xEnd - xStart >= 2.0) {
           spans.push({ r: rIdx, cIdx, xStart, xEnd, yBase });
         }
         xCell = xEndCell;
@@ -177,7 +176,7 @@ window.YarnWeaver = (function () {
           const leftJump = Math.abs(sp.xStart - prev.xStart);
           const rightJump = Math.abs(sp.xEnd - prev.xEnd);
           const maxJump = Math.max(leftJump, rightJump);
-          if (spanMatches[si].length === 1 && maxJump <= 54) {
+          if (spanMatches[si].length === 1 && maxJump <= 44) {
             ch.spans.push(sp);
             usedSpans[si] = 1;
             nextOpen.push(ch);

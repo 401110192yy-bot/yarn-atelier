@@ -17,4 +17,4 @@
 
 ## 素材开源许可说明
 
-100 关基础图案源自开源项目 [Microsoft Fluent Emoji](https://github.com/microsoft/fluentui-emoji)（MIT License），经按阶梯编排多景构图、CIE Lab 高对比度 3–12 色定量调色与 80 行单根连续回折刺绣编织重构生成本地精简数据（全 100 关仅约 203 KB，零外链依赖）。
+100 关精细扁平矢量插画源自开源项目 [Google Noto Emoji](https://github.com/googlefonts/noto-emoji)（Apache License 2.0），经 120×120 纯正本色提取、CIE Lab 色差过滤与 108 行超细单根连续回折刺绣编织重构生成本地精简数据（全 100 关仅约 254 KB，零外链依赖）。
