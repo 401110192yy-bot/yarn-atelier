@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#f5efe7" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%237e593a'/><circle cx='32' cy='26' r='14' fill='%23d55b68'/><rect x='14' y='30' width='36' height='22' rx='6' fill='%23e2be94'/></svg>" />
-  <title>绒语绣坊 · Fine Yarn Atelier</title>
+  <title>绒语绣坊 · 100关精细毛线抽丝</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -18,11 +18,11 @@
     <!-- Top Header HUD -->
     <header class="top-hud">
       <div class="hud-left">
-        <button class="icon-pill" id="btnLevels" title="选择主题绣画关卡">
+        <button class="icon-pill" id="btnLevels" title="选择100个主题绣画关卡">
           <span class="pill-icon">🧵</span>
           <span id="levelBadgeText">第 1 关</span>
         </button>
-        <div class="theme-chip" id="themeChip">甜品工坊 · 法式草莓抹茶芭菲</div>
+        <div class="theme-chip" id="themeChip">甜品下午茶 · 抹茶奶油甜筒</div>
       </div>
 
       <div class="hud-right">
@@ -56,7 +56,7 @@
       </div>
     </section>
 
-    <!-- Main Interactive Stage: Fine Embroidery Loom + Live Yarn Threads + Conveyor Belt -->
+    <!-- Main Interactive Stage: Fine Embroidery Loom + Live Crimped Yarn Threads + Conveyor Belt -->
     <section class="stage-wrap" id="stageWrap">
       <canvas id="stageCanvas"></canvas>
       <div class="floating-toast" id="floatingToast"></div>
@@ -66,7 +66,7 @@
           <span id="slotText">0 / 6</span>
         </div>
         <button class="slot-plus-btn" id="btnQuickExpand" title="扩展 1 个织带槽位">+</button>
-        <div class="merge-hint-pill" id="mergeHintPill">仅抽表层与底缘 · 同色×3合大桶</div>
+        <div class="merge-hint-pill" id="mergeHintPill">从下往上拆线 · 同色×3合大桶</div>
       </div>
     </section>
 
@@ -97,15 +97,19 @@
     </footer>
   </main>
 
-  <!-- Level Selection Modal -->
+  <!-- 100-Level Chapter Selector Modal -->
   <div class="modal-overlay hidden" id="levelModal">
-    <div class="modal-card">
+    <div class="modal-card modal-levels">
       <div class="modal-header">
-        <h2>选择精绣主题关卡</h2>
+        <div class="modal-title-row">
+          <h2>100 关主题精绣图鉴</h2>
+          <span class="cleared-pill" id="clearedTotalPill">已通 0 / 100</span>
+        </div>
         <button class="close-btn" id="closeLevelModal">✕</button>
       </div>
-      <p class="modal-sub">共 5 幅不同主题的三层精细毛线刺绣，难度逐关递进，表层剥尽后会露出底层藏画</p>
-      <div class="level-list" id="levelList"></div>
+      <div class="chapter-tabs" id="chapterTabs"></div>
+      <div class="chapter-banner" id="chapterBanner"></div>
+      <div class="level-grid" id="levelGrid"></div>
     </div>
   </div>
 
@@ -117,12 +121,12 @@
         <button class="close-btn" id="closeHelpModal">✕</button>
       </div>
       <ul class="help-list">
-        <li><strong>真实物理抽丝顺序</strong>：只能抽走<strong>最表层浮雕绣线</strong>，以及画布<strong>最下方外露边缘</strong>的毛线；被压在里层或被下方毛线挡住的颜色无法隔空抽走，乱放线桶会白白占满织带槽位！</li>
-        <li><strong>线桶连丝抽离</strong>：点击下方 5 列最前排线桶送上循环织带，匹配外露颜色时会有丝线相连、源源不断将绣画抽进线桶。</li>
-        <li><strong>同色三合一合大桶</strong>：织带上同时集齐 <strong>3 个同色线桶</strong>（无需相邻），自动合体为 <strong>1 个鎏金大线桶</strong>，瞬间省出 2 格并同时拉出多股毛线！</li>
-        <li><strong>逐层揭秘隐藏底纹</strong>：从下往上剥离主画层后，被压在底下的隐藏绣画才会真正显现并解锁。</li>
+        <li><strong>自下而上逐针拆线</strong>：只能抽走当前暴露在<strong>最下方边缘</strong>的毛线；上方被挡住的颜色带有 <strong>🔒</strong> 标记，需要先拆开下面挡路的毛线才会解锁。</li>
+        <li><strong>线桶定点连丝</strong>：点击前排线桶送上循环织带，当线桶经过对应颜色毛线正下方时，会拉出波浪卷曲的毛线丝穿入黄铜孔，伴随解压拆线音效缓缓收卷。</li>
+        <li><strong>同色三合一合大桶</strong>：织带上集齐任意 <strong>3 个同色线桶</strong>（无需相邻），自动飞合为 <strong>1 个鎏金大线桶</strong>，立省 2 格空位并同时拉出 3 股毛线！</li>
+        <li><strong>10 大主题 · 100 关挑战</strong>：点击左上角关卡按钮可自由浏览 10 大主题、100 幅精细刺绣画，难度随章节逐步提升。</li>
       </ul>
-      <button class="primary-btn full-width" id="btnGotIt">明白了，开始抽丝</button>
+      <button class="primary-btn full-width" id="btnGotIt">明白了，开始拆毛线</button>
     </div>
   </div>
 
@@ -148,6 +152,7 @@
 
   <script src="js/palettes.js"></script>
   <script src="js/sound.js"></script>
+  <script src="js/levelsData.js"></script>
   <script src="js/yarnWeaver.js"></script>
   <script src="js/levels.js"></script>
   <script src="js/renderer.js"></script>
