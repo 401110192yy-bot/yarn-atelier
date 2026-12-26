@@ -9,11 +9,11 @@
 (function () {
   const MASK_N = 120; // 120x120 raster coverage mask (1 mask px = 4 art px)
   const MASK_SCALE = MASK_N / YarnWeaver.CANVAS_SIZE;
-  const BELT_SPEED = 0.074;     // relaxed rhythmic glide (~13.5s/loop) for hypnotic ASMR unraveling
-  const NORMAL_RATE = 34;       // ~3.5x slower per strand so you clearly watch every stitch unzip!
-  const MEGA_RATE = 84;         // 3 simultaneous crimped threads unzipping at ~28 u/s each
-  const PULL_WINDOW = 68;       // art-px horizontal reach to grab an unstarted loose end
-  const CONTINUE_WINDOW = 155;  // generous follow-through while bucket glides past
+  const BELT_SPEED = 0.076;     // smooth rhythmic glide (~13s/loop) for hypnotic ASMR unraveling
+  const NORMAL_RATE = 44;       // ~0.4-0.65s per horizontal row: lush visible S-turn unzip without dead waits
+  const MEGA_RATE = 98;         // Golden Master Basket briskly pulls up to 3 simultaneous crimped threads
+  const PULL_WINDOW = 140;      // art-px horizontal reach to grab a continuous region's bottom tail
+  const CONTINUE_WINDOW = 280;  // unbroken taut follow-through while a continuous region zig-zags S-turns
   const MAX_EXPANDED_SLOTS = 8;
 
   // Optional debug URL parameters: ?level=N&autoplay=1&speed=K
@@ -307,37 +307,55 @@
           continue;
         }
 
-        // 3. LAYER 1 & LAYER 0 (Woven Sheets): STRICTLY bottom-most exposed frontier!
-        // Must touch the bottom border OR have cleared open space directly below it facing the belt!
+        // 3. LAYER 1 & LAYER 0 (Continuous Serpentine Regions): STRICTLY bottom-most exposed frontier!
+        // Probe along the CURRENT bottom-most remaining row of this region (near the live peeling tail)!
         let bottomExposed = false;
-        const probeCount = Math.min(7, pts.length);
-        for (let k = 0; k < probeCount && !bottomExposed; k++) {
-          const idx = Math.floor((k * (pts.length - 1)) / Math.max(1, probeCount - 1));
-          const pt = pts[idx];
-          if (pt.y >= BOTTOM_EDGE_Y) {
-            bottomExposed = true;
-            break;
+        const isAlreadyStarted = s.remainingUnits < s.totalUnits - 0.01;
+        let curMaxY = -Infinity;
+        for (let k = Math.max(0, pts.length - 75); k < pts.length; k++) {
+          if (pts[k].y > curMaxY) curMaxY = pts[k].y;
+        }
+        s.curMaxY = curMaxY;
+
+        if (isAlreadyStarted && endUncovered) {
+          // Once a continuous region's exposed bottom loose tail is actively pulled,
+          // keep unzipping that unbroken single thread cleanly without mid-thread lockups!
+          bottomExposed = true;
+        } else {
+          const bottomPts = [];
+          for (let k = Math.max(0, pts.length - 75); k < pts.length; k++) {
+            if (pts[k].y >= curMaxY - 8) bottomPts.push(pts[k]);
           }
-          const mx = toMaskCoord(pt.x);
-          const my = toMaskCoord(pt.y);
-          // Probe 10..20px strictly downward (dy = +3..+5 mask cells) for open cleared space
-          let clearBelow = true;
-          let probed = 0;
-          for (let dy = 3; dy <= 5; dy++) {
-            const ny = my + dy;
-            if (ny >= MASK_N - 4) {
+          if (bottomPts.length === 0) bottomPts.push(pts[pts.length - 1]);
+
+          const probeCount = Math.min(10, bottomPts.length);
+          for (let k = 0; k < probeCount && !bottomExposed; k++) {
+            const idx = Math.floor((k * (bottomPts.length - 1)) / Math.max(1, probeCount - 1));
+            const pt = bottomPts[idx];
+            if (pt.y >= BOTTOM_EDGE_Y) {
               bottomExposed = true;
               break;
             }
-            probed++;
-            // Check 3-px wide downward column; if ANY higher or same-layer yarn blocks below, not clear
-            if (ownMask[ny * MASK_N + mx] !== 0 || covMask[ny * MASK_N + mx] !== 0) {
-              clearBelow = false;
-              break;
+            const mx = toMaskCoord(pt.x);
+            const my = toMaskCoord(pt.y);
+            // Probe 10..20px strictly downward (dy = +3..+5 mask cells) for open cleared space
+            let clearBelow = true;
+            let probed = 0;
+            for (let dy = 3; dy <= 5; dy++) {
+              const ny = my + dy;
+              if (ny >= MASK_N - 4) {
+                bottomExposed = true;
+                break;
+              }
+              probed++;
+              if (ownMask[ny * MASK_N + mx] !== 0 || covMask[ny * MASK_N + mx] !== 0) {
+                clearBelow = false;
+                break;
+              }
             }
-          }
-          if (!bottomExposed && probed > 0 && clearBelow) {
-            bottomExposed = true;
+            if (!bottomExposed && probed > 0 && clearBelow) {
+              bottomExposed = true;
+            }
           }
         }
 
@@ -353,7 +371,7 @@
       // Strictly-visible safety valve (ONLY operates on already-visible uncovered strands,
       // NEVER unlocks buried/invisible strands!)
       if (visibleCandidates.length > 0 && exposedInLayer === 0) {
-        visibleCandidates.sort((a, b) => b.maxY - a.maxY);
+        visibleCandidates.sort((a, b) => (b.curMaxY ?? b.maxY) - (a.curMaxY ?? a.maxY));
         const unlockN = Math.min(visibleCandidates.length, 10);
         for (let i = 0; i < unlockN; i++) {
           const vs = visibleCandidates[i];
@@ -428,7 +446,7 @@
 
     // Strictly evaluate t=0 bottom-edge exposure first so rack starts cleanly solvable
     recomputeExposure();
-    state.columns = YARN_LEVELS.buildSpoolRack(state.compiled, [...state.exposedColors]);
+    state.columns = YARN_LEVELS.buildSpoolRack(state.compiled, [...state.exposedColors], state.levelDef.diffRatio || 0);
 
     renderer.markLayerDirty(null);
     state.forceRepaint = true;
@@ -438,7 +456,7 @@
 
     updateHUD();
     renderSpoolRack();
-    showToast(`🧵 第 ${state.levelDef.id} 关 · ${state.levelDef.title}（${state.levelDef.difficulty}）`, 2300);
+    showToast(`🧵 第 ${state.levelDef.id} 关 · ${state.levelDef.title}（${state.levelDef.pal.length}色 · ${state.levelDef.difficulty}）`, 2300);
   }
 
   // ---- Miniature Boutique Yarn Bucket SVG for 5-Column Rack ----
@@ -996,32 +1014,17 @@
         if (s.done || !s.exposed || s.color !== sp.color || claimedStrandIds.has(s.id)) continue;
 
         const isStarted = s.remainingUnits < s.totalUnits - 0.01;
+        const geom = YarnWeaver.getRemainingGeometry(s);
+        if (!geom) continue;
+        const tipX = geom.tip.x;
+        const dx = Math.abs(tipX - spoolArtX);
         if (isStarted) {
-          const geom = YarnWeaver.getRemainingGeometry(s);
-          if (!geom) continue;
-          const dx = Math.abs(geom.tip.x - spoolArtX);
           if (dx <= CONTINUE_WINDOW) {
-            candidates.push({ s, isStarted: true, dx, chosenStart: s.pullFromStart });
+            candidates.push({ s, isStarted: true, dx, chosenStart: false });
           }
         } else {
-          let bestDx = Infinity;
-          let chosenStart = false;
-          if (s.startUncovered) {
-            const d0 = Math.abs(s.points[0].x - spoolArtX);
-            if (d0 < bestDx) {
-              bestDx = d0;
-              chosenStart = true;
-            }
-          }
-          if (s.endUncovered) {
-            const dEnd = Math.abs(s.points[s.points.length - 1].x - spoolArtX);
-            if (dEnd < bestDx) {
-              bestDx = dEnd;
-              chosenStart = false;
-            }
-          }
-          if (bestDx <= PULL_WINDOW) {
-            candidates.push({ s, isStarted: false, dx: bestDx, chosenStart });
+          if (dx <= PULL_WINDOW) {
+            candidates.push({ s, isStarted: false, dx, chosenStart: false });
           }
         }
       }
@@ -1035,7 +1038,7 @@
       candidates.sort((a, b) => {
         if (a.isStarted !== b.isStarted) return a.isStarted ? -1 : 1;
         if (a.s.layer !== b.s.layer) return b.s.layer - a.s.layer;
-        const yDiff = b.s.maxY - a.s.maxY;
+        const yDiff = (b.s.curMaxY ?? b.s.maxY) - (a.s.curMaxY ?? a.s.maxY);
         if (Math.abs(yDiff) > 18) return yDiff;
         return a.dx - b.dx;
       });
@@ -1245,7 +1248,7 @@
   // ---- HUD & Modals ----
   function updateHUD() {
     levelBadgeText.textContent = `第 ${state.levelDef.id} 关`;
-    themeChip.textContent = `${state.levelDef.themeTag} · ${state.levelDef.title}`;
+    themeChip.textContent = `${state.levelDef.pal.length}色 · ${state.levelDef.title}`;
     scoreValueEl.textContent = state.score.toLocaleString();
 
     const pct = Math.min(100, Math.round((state.clearedUnits / Math.max(1, state.compiled.totalUnits)) * 100));
@@ -1378,7 +1381,7 @@
         .join('');
       btn.innerHTML = `
         <div class="lvl-tile-top">
-          <span class="lvl-num">#${lvl.id}</span>
+          <span class="lvl-num">#${lvl.id} · ${lvl.pal.length}色</span>
           <span class="lvl-badge">${isCleared ? '✓' : isActive ? '当前' : ''}</span>
         </div>
         <div class="lvl-tile-body">

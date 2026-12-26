@@ -1,7 +1,10 @@
 /**
- * 100-Level Manager & Smart Bottom-to-Top 5-Column Yarn Bucket Rack Builder
- * Uses window.YARN_LEVELS_DATA & window.YARN_CHAPTERS (generated from 100 MIT Fluent Emoji artworks).
- * Every bucket capacity is an exact multiple of 10 and sums strictly to compiled.colorTotals[color].
+ * 100 Linearly-Graded Levels Manager & Progressive Difficulty Spool Rack Builder
+ * Difficulty climbs strictly linearly from Lv 1 -> Lv 100 along 4 coupled axes:
+ *   1. Visual complexity (minimal fruits -> intricate full-bleed scenic landscapes)
+ *   2. Color count (3 colors at Lv 1 -> 10 colors at Lv 100)
+ *   3. Bucket granularity (larger comfy buckets early -> tighter strategic buckets late)
+ *   4. Rack interleaving & Row-0 challenge (0% mix early -> 38% mix at Lv 100)
  */
 window.YARN_LEVELS = (function () {
   const LIST = (window.YARN_LEVELS_DATA || []).map((l) => ({
@@ -11,17 +14,24 @@ window.YARN_LEVELS = (function () {
   const CHAPTERS = window.YARN_CHAPTERS || [];
 
   /**
-   * Split a band's exact integer total units (multiple of 10) into crisp multiple-of-10 buckets.
+   * Split a band's exact integer total units (multiple of 10) into multiple-of-10 buckets.
+   * `diffRatio` (0..1) linearly scales bucket granularity:
+   *   - Early levels: chunkier buckets (~14-20 total buckets, quick & welcoming)
+   *   - Late levels: finer strategic buckets (~32-46 total buckets, more 3-in-1 merge planning!)
    */
-  function splitBandIntoSpools(color, totalUnits) {
+  function splitBandIntoSpools(color, totalUnits, diffRatio) {
     const out = [];
     if (totalUnits <= 0) return out;
 
+    // Linearly scale chunk sizes from comfortable (early) to tighter (late)
+    const scale = 1.25 - diffRatio * 0.45; // 1.25 at Lv 1 -> 0.80 at Lv 100
+    const round10 = (v) => Math.max(50, Math.round(v / 10) * 10);
+
     let chunk = totalUnits;
-    if (totalUnits >= 1100) chunk = 250;
-    else if (totalUnits >= 650) chunk = 200;
-    else if (totalUnits >= 340) chunk = 150;
-    else if (totalUnits >= 180) chunk = 100;
+    if (totalUnits >= 950) chunk = round10(240 * scale);
+    else if (totalUnits >= 520) chunk = round10(180 * scale);
+    else if (totalUnits >= 280) chunk = round10(130 * scale);
+    else if (totalUnits >= 150) chunk = round10(90 * scale);
     else return [{ color, capacity: totalUnits }];
 
     let rem = totalUnits;
@@ -46,15 +56,15 @@ window.YARN_LEVELS = (function () {
   }
 
   /**
-   * Build a strategic, 100%-solvable 5-column yarn bucket rack ordered strictly along
-   * the Bottom -> Middle -> Top physical unraveling frontier!
+   * Build a 5-column yarn bucket rack whose strategic difficulty scales linearly with `diffRatio` (0..1).
+   * Always guarantees exact sum === compiled.colorTotals[color] and valid opening moves!
    */
-  function buildSpoolRack(compiled, initialExposedColors) {
+  function buildSpoolRack(compiled, initialExposedColors, diffRatio = 0) {
     const COLS = 5;
     const exposedSet = new Set(initialExposedColors || []);
 
-    const wave0Open = [];   // Immediately pullable bottom-edge colors (bottom band)
-    const wave0Bottom = []; // Lower-third colors that unlock right after the first bottom rows peel
+    const wave0Open = [];   // Immediately pullable bottom-edge colors
+    const wave0Bottom = []; // Lower-third colors unlocking soon
     const wave1Mid = [];    // Middle-third colors
     const wave2Top = [];    // Top-third colors
 
@@ -67,7 +77,7 @@ window.YARN_LEVELS = (function () {
       const tAmt = compiled.bandTotals[2][color] || 0;
 
       if (bAmt > 0) {
-        const spList = splitBandIntoSpools(color, bAmt);
+        const spList = splitBandIntoSpools(color, bAmt, diffRatio);
         spList.sort((a, b) => b.capacity - a.capacity);
         for (const s of spList) {
           const sp = { id: nextSpoolId++, color, capacity: s.capacity, maxCapacity: s.capacity };
@@ -76,37 +86,40 @@ window.YARN_LEVELS = (function () {
         }
       }
       if (mAmt > 0) {
-        const spList = splitBandIntoSpools(color, mAmt);
+        const spList = splitBandIntoSpools(color, mAmt, diffRatio);
         for (const s of spList) {
           wave1Mid.push({ id: nextSpoolId++, color, capacity: s.capacity, maxCapacity: s.capacity });
         }
       }
       if (tAmt > 0) {
-        const spList = splitBandIntoSpools(color, tAmt);
+        const spList = splitBandIntoSpools(color, tAmt, diffRatio);
         for (const s of spList) {
           wave2Top.push({ id: nextSpoolId++, color, capacity: s.capacity, maxCapacity: s.capacity });
         }
       }
     }
 
-    function deterministicShuffle(arr, salt) {
-      let s = 3197 + compiled.totalUnits + salt * 137;
+    let rng = 3197 + compiled.totalUnits + Math.round(diffRatio * 1000) * 137;
+    const nextRand = () => {
+      rng = (rng * 16807) % 2147483647;
+      return rng / 2147483647;
+    };
+    function deterministicShuffle(arr) {
       for (let i = arr.length - 1; i > 0; i--) {
-        s = (s * 16807) % 2147483647;
-        const j = s % (i + 1);
+        const j = Math.floor(nextRand() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
     }
 
-    deterministicShuffle(wave0Open, 1);
-    deterministicShuffle(wave0Bottom, 2);
-    deterministicShuffle(wave1Mid, 3);
-    deterministicShuffle(wave2Top, 4);
+    deterministicShuffle(wave0Open);
+    deterministicShuffle(wave0Bottom);
+    deterministicShuffle(wave1Mid);
+    deterministicShuffle(wave2Top);
 
     // Build Row 0 (5 front clickable buckets):
-    //   - At least 2 immediately exposed bottom-edge buckets (so player ALWAYS starts smoothly!)
-    //   - Max 2 of any single color in Row 0 (no free opening 3-merge!)
-    //   - Mix 1-2 soon-to-unlock lower-band colors for strategic pacing
+    //   - Max 2 of any color (no free opening 3-merge!)
+    //   - Early levels: 3-4 immediately pullable buckets (super friendly)
+    //   - Late levels: 2 immediately pullable + 3 strategic locked buckets (higher opening tension!)
     const frontRow = [];
     const frontCounts = {};
     const canAdd = (sp, maxPer = 2) => (frontCounts[sp.color] || 0) < maxPer;
@@ -120,13 +133,19 @@ window.YARN_LEVELS = (function () {
       return pool.splice(idx, 1)[0];
     };
 
-    // Put up to 2 immediately exposed colors first (distinct first, then up to 2)
-    while (frontRow.length < 3) {
+    const targetOpenFront = diffRatio < 0.25 ? 3 : 2;
+    while (frontRow.length < targetOpenFront) {
       const p = pickFrom(wave0Open, 2);
       if (!p) break;
       addToFront(p);
     }
-    // Fill rest of Row 0 with lower-band colors (unlock right after bottom rows peel!) then mid/top
+
+    // On harder levels (diffRatio >= 0.45), allow 1 mid-band decoy in Row 0 for real strategic tension
+    if (diffRatio >= 0.45 && frontRow.length < COLS) {
+      const p = pickFrom(wave1Mid, 2);
+      if (p) addToFront(p);
+    }
+
     while (frontRow.length < COLS) {
       const p =
         pickFrom(wave0Bottom, 2) ||
@@ -141,14 +160,29 @@ window.YARN_LEVELS = (function () {
       if (!p) break;
       addToFront(p);
     }
-    deterministicShuffle(frontRow, 7);
+    deterministicShuffle(frontRow);
 
-    // Smooth vertical wave ordering: remaining bottom -> mid -> top
+    // Combine remaining bands with linear interleaving (0% on Lv 1 -> 38% on Lv 100!)
     const restBottom = [...wave0Open, ...wave0Bottom];
-    deterministicShuffle(restBottom, 9);
-
-    // Gentle interleave at band boundaries so 3-merges feel lively without trapping bottom colors deep
+    deterministicShuffle(restBottom);
     const ordered = [...frontRow, ...restBottom, ...wave1Mid, ...wave2Top];
+
+    // Linearly-scaled local adjacent-band swap noise AFTER Row 0:
+    // keeps bottom accessible while steadily increasing planning difficulty from Lv 1 -> Lv 100!
+    const mixIntensity = diffRatio * 0.36;
+    const bodyLen = ordered.length - COLS;
+    if (bodyLen > 4 && mixIntensity > 0.02) {
+      const swaps = Math.round(bodyLen * mixIntensity * 1.4);
+      const maxSpan = Math.max(3, Math.round(4 + diffRatio * 8));
+      for (let s = 0; s < swaps; s++) {
+        const a = COLS + Math.floor(nextRand() * bodyLen);
+        const offset = 1 + Math.floor(nextRand() * maxSpan);
+        const b = Math.min(ordered.length - 1, a + offset);
+        if (a !== b) {
+          [ordered[a], ordered[b]] = [ordered[b], ordered[a]];
+        }
+      }
+    }
 
     const columns = Array.from({ length: COLS }, () => []);
     ordered.forEach((sp, idx) => {
