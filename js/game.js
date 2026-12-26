@@ -9,11 +9,11 @@
 (function () {
   const MASK_N = 120; // 120x120 raster coverage mask (1 mask px = 4 art px)
   const MASK_SCALE = MASK_N / YarnWeaver.CANVAS_SIZE;
-  const BELT_SPEED = 0.11;      // loops/sec left -> right
-  const NORMAL_RATE = 120;      // sustained silky unraveling while bucket passes beneath
-  const MEGA_RATE = 220;        // fast multi-thread pull for 3-in-1 Golden Master Basket
-  const PULL_WINDOW = 64;       // art-px horizontal reach to grab an unstarted loose end
-  const CONTINUE_WINDOW = 120;  // art-px horizontal reach to keep pulling an already-started strand
+  const BELT_SPEED = 0.074;     // relaxed rhythmic glide (~13.5s/loop) for hypnotic ASMR unraveling
+  const NORMAL_RATE = 34;       // ~3.5x slower per strand so you clearly watch every stitch unzip!
+  const MEGA_RATE = 84;         // 3 simultaneous crimped threads unzipping at ~28 u/s each
+  const PULL_WINDOW = 68;       // art-px horizontal reach to grab an unstarted loose end
+  const CONTINUE_WINDOW = 155;  // generous follow-through while bucket glides past
   const MAX_EXPANDED_SLOTS = 8;
 
   // Optional debug URL parameters: ?level=N&autoplay=1&speed=K
@@ -47,6 +47,7 @@
 
   const btnLevels = document.getElementById('btnLevels');
   const btnHelp = document.getElementById('btnHelp');
+  const btnBgm = document.getElementById('btnBgm');
   const btnSound = document.getElementById('btnSound');
   const btnRestart = document.getElementById('btnRestart');
 
@@ -419,6 +420,7 @@
     state.exposedStrands = [];
     state.columns = [];
     state.status = 'playing';
+    SoundFX.setUnravelActivity(0);
 
     // Strictly evaluate t=0 exposure first so rack starts cleanly solvable
     recomputeExposure();
@@ -867,6 +869,7 @@
     }
 
     if (state.status !== 'playing') {
+      SoundFX.setUnravelActivity(0);
       if (AUTOPLAY) updateAutoplayStatus();
       return;
     }
@@ -1075,29 +1078,36 @@
           spoolY: pos.y,
         });
 
-        if (Math.random() < 0.25) {
+        if (Math.random() < 0.32) {
           const tipScreen = renderer.artToScreen(tip.x, tip.y);
           const pal = YARN_PALETTE[strand.color] || YARN_PALETTE.cream;
           state.particles.push({
-            x: tipScreen.x + (Math.random() - 0.5) * 5,
-            y: tipScreen.y + (Math.random() - 0.5) * 5,
-            vx: (Math.random() - 0.5) * 28,
-            vy: -8 - Math.random() * 22,
-            size: 1.8 + Math.random() * 1.8,
+            x: tipScreen.x + (Math.random() - 0.5) * 6,
+            y: tipScreen.y + (Math.random() - 0.5) * 6,
+            vx: (Math.random() - 0.5) * 26,
+            vy: -10 - Math.random() * 20,
+            size: 1.9 + Math.random() * 1.8,
             color: Math.random() < 0.5 ? pal.light : pal.glow,
             kind: 'fluff',
-            life: 0.34 + Math.random() * 0.2,
-            maxLife: 0.54,
+            life: 0.42 + Math.random() * 0.25,
+            maxLife: 0.67,
           });
         }
 
         if (strand.remainingUnits <= 0.05) {
+          const endScreen = renderer.artToScreen(tip.x, tip.y);
+          const pal = YARN_PALETTE[strand.color] || YARN_PALETTE.cream;
+          spawnBurst(endScreen.x, endScreen.y, pal.light, 4, false);
           strand.remainingUnits = 0;
           strand.done = true;
           anyStrandCompleted = true;
+          SoundFX.strandFinish();
         }
       }
     }
+
+    // Drive continuous ASMR wool-friction rustle smoothly by number of live unraveling threads
+    SoundFX.setUnravelActivity(state.activeThreads.length);
 
     // 3. Complete full yarn buckets
     const remByColor = {};
@@ -1160,7 +1170,7 @@
         if (state.combo > state.maxCombo) state.maxCombo = state.combo;
         const mult = 1 + Math.min(2, Math.floor(state.combo / 250) * 0.25);
         state.score += Math.round(gained * 2 * mult);
-        SoundFX.yarnTick(state.combo);
+        SoundFX.yarnStitchPop(state.combo);
         comboBoxEl.classList.add('pop');
       }
       if (anyStrandCompleted) {
@@ -1377,9 +1387,19 @@
     if (e.target === helpModal) helpModal.classList.add('hidden');
   });
 
+  if (btnBgm) {
+    btnBgm.addEventListener('click', () => {
+      const on = SoundFX.toggleBgm();
+      btnBgm.classList.toggle('is-off', !on);
+      showToast(on ? '🎵 背景音乐已开启' : '🎵 背景音乐已关闭', 1400);
+    });
+  }
+
   btnSound.addEventListener('click', () => {
-    const muted = SoundFX.toggleMute();
-    btnSound.textContent = muted ? '🔇' : '🔊';
+    const on = SoundFX.toggleSfx();
+    btnSound.textContent = on ? '🔊' : '🔇';
+    btnSound.classList.toggle('is-off', !on);
+    showToast(on ? '🔊 拆线音效已开启' : '🔇 拆线音效已静音', 1400);
   });
 
   btnRestart.addEventListener('click', () => loadLevel(state.levelIndex));
