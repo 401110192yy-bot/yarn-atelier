@@ -162,18 +162,20 @@ window.YARN_LEVELS = (function () {
     }
     deterministicShuffle(frontRow);
 
-    // Combine remaining bands with linear interleaving (0% on Lv 1 -> 38% on Lv 100!)
+    // Combine remaining bands with balanced linear interleaving:
+    // keeps bottom-third accessible while smoothly increasing 3-merge planning tension from Lv 1 -> Lv 100!
     const restBottom = [...wave0Open, ...wave0Bottom];
     deterministicShuffle(restBottom);
     const ordered = [...frontRow, ...restBottom, ...wave1Mid, ...wave2Top];
 
-    // Linearly-scaled local adjacent-band swap noise AFTER Row 0:
-    // keeps bottom accessible while steadily increasing planning difficulty from Lv 1 -> Lv 100!
-    const mixIntensity = diffRatio * 0.36;
+    // Linearly-scaled local adjacent-band swap noise AFTER Row 0 (gentler when color count >= 10 so
+    // high-color levels stay strategically challenging without unfair opening bricks!)
+    const colorPenalty = Math.max(0.55, 1 - Math.max(0, colors.length - 8) * 0.11);
+    const mixIntensity = diffRatio * 0.24 * colorPenalty;
     const bodyLen = ordered.length - COLS;
     if (bodyLen > 4 && mixIntensity > 0.02) {
-      const swaps = Math.round(bodyLen * mixIntensity * 1.4);
-      const maxSpan = Math.max(3, Math.round(4 + diffRatio * 8));
+      const swaps = Math.round(bodyLen * mixIntensity * 1.25);
+      const maxSpan = Math.max(2, Math.round(3 + diffRatio * 5));
       for (let s = 0; s < swaps; s++) {
         const a = COLS + Math.floor(nextRand() * bodyLen);
         const offset = 1 + Math.floor(nextRand() * maxSpan);

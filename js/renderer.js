@@ -490,13 +490,13 @@ window.YarnRenderer = (function () {
       ctx.fill();
 
       if (spool.isMega) {
-        // ---- 3-in-1 GOLDEN MASTER YARN BASKET ----
+        // ---- 3-in-1 GOLDEN MASTER YARN BASKET (Vivid Yarn Color Body + Gleaming Gold Trim!) ----
         const r = 21 + filled * 2.5;
         const pulse = 0.55 + 0.45 * Math.sin(timeSec * 5 + spool.id);
 
         // Warm champagne-gold glow aura
         const aura = ctx.createRadialGradient(0, -2, r * 0.4, 0, -2, r + 11);
-        aura.addColorStop(0, 'rgba(247, 212, 118, 0.55)');
+        aura.addColorStop(0, 'rgba(247, 212, 118, 0.58)');
         aura.addColorStop(1, 'rgba(247, 200, 90, 0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
@@ -504,9 +504,9 @@ window.YarnRenderer = (function () {
         ctx.fill();
 
         // Lush coiled yarn dome mounding above golden basket
-        drawCoiledYarnDome(0, -8, r * 0.88, pal, spool.spinPhase || 0, true);
+        drawCoiledYarnDome(0, -9, r * 0.9, pal, spool.spinPhase || 0, true);
 
-        // Golden-rimmed walnut master bucket body
+        // Vivid yarn-colored master bucket body so its color stays 100% unmistakable at a glance!
         ctx.beginPath();
         ctx.moveTo(-22, -5);
         ctx.lineTo(22, -5);
@@ -514,26 +514,47 @@ window.YarnRenderer = (function () {
         ctx.quadraticCurveTo(0, 23, -17, 19);
         ctx.closePath();
         const bGrad = ctx.createLinearGradient(-22, 0, 22, 0);
-        bGrad.addColorStop(0, '#9e702a');
-        bGrad.addColorStop(0.32, '#f6d98c');
-        bGrad.addColorStop(0.68, '#d9a94b');
-        bGrad.addColorStop(1, '#8d6122');
+        bGrad.addColorStop(0, pal.dark);
+        bGrad.addColorStop(0.28, pal.light);
+        bGrad.addColorStop(0.68, pal.base);
+        bGrad.addColorStop(1, pal.dark);
         ctx.fillStyle = bGrad;
         ctx.fill();
-        ctx.strokeStyle = 'rgba(116, 76, 18, 0.65)';
-        ctx.lineWidth = 1.2;
+        // Thick gleaming gold filigree border around bucket body
+        ctx.strokeStyle = '#e4b343';
+        ctx.lineWidth = 2.2;
         ctx.stroke();
 
-        // Golden rim lip
-        roundRectPath(ctx, -24, -8, 48, 6.5, 3.2);
-        ctx.fillStyle = '#f8df9b';
+        // Golden decorative base collar band
+        ctx.beginPath();
+        ctx.moveTo(-18.5, 13.5);
+        ctx.quadraticCurveTo(0, 17, 18.5, 13.5);
+        ctx.lineTo(17, 19);
+        ctx.quadraticCurveTo(0, 23, -17, 19);
+        ctx.closePath();
+        const baseGold = ctx.createLinearGradient(-18, 0, 18, 0);
+        baseGold.addColorStop(0, '#9e702a');
+        baseGold.addColorStop(0.35, '#fbe29d');
+        baseGold.addColorStop(0.7, '#d9a94b');
+        baseGold.addColorStop(1, '#8d6122');
+        ctx.fillStyle = baseGold;
         ctx.fill();
-        ctx.strokeStyle = '#9c6e24';
-        ctx.lineWidth = 1;
+
+        // Gleaming golden rim lip
+        const rimGold = ctx.createLinearGradient(-24, 0, 24, 0);
+        rimGold.addColorStop(0, '#a67628');
+        rimGold.addColorStop(0.32, '#fff0b8');
+        rimGold.addColorStop(0.68, '#e4b44a');
+        rimGold.addColorStop(1, '#8f6220');
+        roundRectPath(ctx, -24, -8.5, 48, 7, 3.5);
+        ctx.fillStyle = rimGold;
+        ctx.fill();
+        ctx.strokeStyle = '#8b5e18';
+        ctx.lineWidth = 1.1;
         ctx.stroke();
 
         // Brass thread-guide eyelet right at top center where threads feed in!
-        drawBrassEyelet(0, -24, isPulling, pal.glow);
+        drawBrassEyelet(0, -25, isPulling, pal.glow);
       } else {
         // ---- REFINED CERAMIC & WALNUT YARN BUCKET ("线桶") ----
         const domeR = 14 + filled * 3.5;
@@ -577,20 +598,20 @@ window.YarnRenderer = (function () {
         drawBrassEyelet(0, -10 - domeR * 0.72, isPulling, pal.glow);
       }
 
-      // Crisp numeric capacity badge on bucket waist
-      const label = String(cap);
-      ctx.font = spool.isMega ? '900 12px system-ui, sans-serif' : '800 11px system-ui, sans-serif';
+      // Crisp numeric capacity badge on bucket waist (Golden Mega shows ★ prefix)
+      const label = spool.isMega ? '★' + cap : String(cap);
+      ctx.font = spool.isMega ? '900 11.5px system-ui, sans-serif' : '800 11px system-ui, sans-serif';
       const tw = ctx.measureText(label).width;
-      const pillW = Math.max(25, tw + 10);
+      const pillW = Math.max(26, tw + 10);
       const pillH = 16;
       roundRectPath(ctx, -pillW / 2, -1, pillW, pillH, 999);
-      ctx.fillStyle = 'rgba(50, 33, 21, 0.84)';
+      ctx.fillStyle = spool.isMega ? 'rgba(56, 36, 14, 0.90)' : 'rgba(50, 33, 21, 0.84)';
       ctx.fill();
-      ctx.strokeStyle = spool.isMega ? 'rgba(255, 228, 140, 0.85)' : 'rgba(255, 249, 238, 0.5)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = spool.isMega ? '#ffd976' : 'rgba(255, 249, 238, 0.5)';
+      ctx.lineWidth = spool.isMega ? 1.3 : 1;
       ctx.stroke();
 
-      ctx.fillStyle = '#fffaf2';
+      ctx.fillStyle = spool.isMega ? '#fff2c2' : '#fffaf2';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, 0, 7.6);

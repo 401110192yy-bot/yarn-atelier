@@ -11,9 +11,10 @@
   const MASK_SCALE = MASK_N / YarnWeaver.CANVAS_SIZE;
   const BELT_SPEED = 0.076;     // smooth rhythmic glide (~13s/loop) for hypnotic ASMR unraveling
   const NORMAL_RATE = 44;       // ~0.4-0.65s per horizontal row: lush visible S-turn unzip without dead waits
-  const MEGA_RATE = 98;         // Golden Master Basket briskly pulls up to 3 simultaneous crimped threads
-  const PULL_WINDOW = 140;      // art-px horizontal reach to grab a continuous region's bottom tail
-  const CONTINUE_WINDOW = 280;  // unbroken taut follow-through while a continuous region zig-zags S-turns
+  const MEGA_RATE = 104;        // Golden Master Basket briskly pulls up to 3 simultaneous crimped threads
+  const PULL_WINDOW = 220;      // generous horizontal reach for normal buckets (zero edge dead-zones)
+  const CONTINUE_WINDOW = 480;  // unbroken taut follow-through while a continuous region zig-zags S-turns
+  const MEGA_PULL_WINDOW = 9999;// 3-in-1 Golden Mega Basket reaches ANY exposed strand across the full loom!
   const MAX_EXPANDED_SLOTS = 8;
 
   // Optional debug URL parameters: ?level=N&autoplay=1&speed=K
@@ -674,6 +675,9 @@
 
         const absorbedIds = new Set(absorbed.map((a) => a.id));
         state.beltSpools = state.beltSpools.filter((s) => !absorbedIds.has(s.id));
+        // Clear any in-flight launch animations for absorbed buckets so no ghost bucket lingers
+        state.launchAnims = state.launchAnims.filter((anim) => !absorbedIds.has(anim.spool.id));
+        state.exposureDirty = true;
 
         SoundFX.merge();
         spawnBurst(targetPos.x, targetPos.y, YARN_PALETTE[color]?.glow || '#ffe599', 18, true);
@@ -896,7 +900,8 @@
 
     state.simTime += dt;
     state.exposureAge += dt;
-    if (state.exposureAge >= 1.0) {
+    const expInterval = state.activeThreads.length > 0 ? 0.35 : 0.85;
+    if (state.exposureAge >= expInterval) {
       state.exposureDirty = true;
       state.exposureAge = 0;
     }
@@ -990,21 +995,28 @@
       }
     }
 
-    // 2. Pull ONLY strictly exposed strands directly above each traveling bucket!
+    // 2. Pull ONLY strictly exposed strands!
+    // Process 3-in-1 Golden Mega Baskets FIRST so normal buckets never starve a Mega Basket!
     state.activeThreads = [];
     const claimedStrandIds = new Set();
     let unitsUnraveledThisFrame = 0;
     let anyStrandCompleted = false;
     const lay = renderer.getLayout();
 
-    for (const sp of state.beltSpools) {
+    const orderedBelt = [...state.beltSpools].sort((a, b) => {
+      if (a.isMega !== b.isMega) return a.isMega ? -1 : 1;
+      return b.capacity - a.capacity;
+    });
+
+    for (const sp of orderedBelt) {
       if (sp.capacity <= 0.01) continue;
       const pos = renderer.beltUtoScreen(sp.u);
       sp.screenX = pos.x;
       sp.screenY = pos.y;
 
-      const spoolArtX = (pos.x - lay.innerX) / Math.max(1, lay.artScale);
-      if (spoolArtX < -10 || spoolArtX > 490) continue;
+      // Clamp to [0, 480] instead of skipping buckets on desktop/shorter viewports!
+      const rawArtX = (pos.x - lay.innerX) / Math.max(1, lay.artScale);
+      const spoolArtX = Math.max(0, Math.min(YarnWeaver.CANVAS_SIZE, rawArtX));
 
       const maxStreams = sp.isMega ? 3 : 1;
       const candidates = [];
@@ -1018,14 +1030,10 @@
         if (!geom) continue;
         const tipX = geom.tip.x;
         const dx = Math.abs(tipX - spoolArtX);
-        if (isStarted) {
-          if (dx <= CONTINUE_WINDOW) {
-            candidates.push({ s, isStarted: true, dx, chosenStart: false });
-          }
-        } else {
-          if (dx <= PULL_WINDOW) {
-            candidates.push({ s, isStarted: false, dx, chosenStart: false });
-          }
+        // 3-in-1 Golden Mega Basket reaches ANY exposed strand across the full loom immediately!
+        const reach = sp.isMega ? MEGA_PULL_WINDOW : (isStarted ? CONTINUE_WINDOW : PULL_WINDOW);
+        if (dx <= reach) {
+          candidates.push({ s, isStarted, dx, chosenStart: false });
         }
       }
       if (candidates.length === 0) continue;
@@ -1100,6 +1108,11 @@
         }
 
         if (strand.remainingUnits <= 0.05) {
+          const residual = strand.remainingUnits;
+          if (residual > 0) {
+            sp.capacity = Math.max(0, sp.capacity - residual);
+            state.clearedUnits += residual;
+          }
           const endScreen = renderer.artToScreen(tip.x, tip.y);
           const pal = YARN_PALETTE[strand.color] || YARN_PALETTE.cream;
           spawnBurst(endScreen.x, endScreen.y, pal.light, 4, false);
@@ -1122,8 +1135,8 @@
 
     for (let i = state.beltSpools.length - 1; i >= 0; i--) {
       const sp = state.beltSpools[i];
-      const noYarnLeft = !remByColor[sp.color] || remByColor[sp.color] < 0.2;
-      if (sp.capacity <= 0.08 || (noYarnLeft && sp.capacity < 4)) {
+      const noYarnLeft = !remByColor[sp.color] || remByColor[sp.color] <= 0.01;
+      if (sp.capacity <= 0.08 || noYarnLeft) {
         const pos = renderer.beltUtoScreen(sp.u);
         const pal = YARN_PALETTE[sp.color] || YARN_PALETTE.cream;
         spawnBurst(pos.x, pos.y, pal.light, sp.isMega ? 16 : 9, sp.isMega);

@@ -67,9 +67,10 @@ window.YARN_PALETTE = (function () {
   function makeSwatch(id, hex) {
     const rgb = hexToRgb(hex);
     const lum = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
-    const lightRgb = mix(rgb, [255, 252, 245], lum > 205 ? 0.52 : 0.38);
-    const darkRgb = mix(rgb, [34, 20, 12], lum < 80 ? 0.42 : 0.32);
-    const glowRgb = mix(rgb, [255, 253, 247], 0.6);
+    // Preserve crisp chroma on light & shadow highlights so distinct yarn colors NEVER muddy together!
+    const lightRgb = mix(rgb, [255, 253, 248], lum > 210 ? 0.42 : 0.30);
+    const darkRgb = mix(rgb, [26, 16, 12], lum < 75 ? 0.36 : 0.28);
+    const glowRgb = mix(rgb, [255, 253, 247], 0.55);
     return {
       id,
       name: inferChineseName(rgb[0], rgb[1], rgb[2]),
