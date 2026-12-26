@@ -164,6 +164,11 @@ button {
   transform: translateY(1px);
 }
 
+.icon-btn.is-off {
+  opacity: 0.45;
+  filter: grayscale(0.7);
+}
+
 /* Stats Strip */
 .stats-strip {
   display: grid;
