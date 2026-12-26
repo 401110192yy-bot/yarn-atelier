@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#f5efe7" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%237e593a'/><circle cx='32' cy='26' r='14' fill='%23d55b68'/><rect x='14' y='30' width='36' height='22' rx='6' fill='%23e2be94'/></svg>" />
+  <title>绒语绣坊 · Fine Yarn Atelier</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="studio-backdrop" aria-hidden="true"></div>
+
+  <main class="game-shell" id="gameShell">
+    <!-- Top Header HUD -->
+    <header class="top-hud">
+      <div class="hud-left">
+        <button class="icon-pill" id="btnLevels" title="选择主题绣画关卡">
+          <span class="pill-icon">🧵</span>
+          <span id="levelBadgeText">第 1 关</span>
+        </button>
+        <div class="theme-chip" id="themeChip">甜品工坊 · 法式草莓抹茶芭菲</div>
+      </div>
+
+      <div class="hud-right">
+        <button class="icon-btn" id="btnHelp" title="玩法规则">?</button>
+        <button class="icon-btn" id="btnSound" title="音效开关">🔊</button>
+        <button class="icon-btn" id="btnRestart" title="重玩本关">↻</button>
+      </div>
+    </header>
+
+    <!-- Score & Progress Bar -->
+    <section class="stats-strip">
+      <div class="score-box">
+        <span class="star-icon">✦</span>
+        <span class="score-value" id="scoreValue">0</span>
+      </div>
+
+      <div class="progress-wrap">
+        <div class="progress-label">
+          <span>抽丝进度</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="combo-box" id="comboBox">
+        <span class="combo-label">连击</span>
+        <span class="combo-value" id="comboValue">×0</span>
+      </div>
+    </section>
+
+    <!-- Main Interactive Stage: Fine Embroidery Loom + Live Yarn Threads + Conveyor Belt -->
+    <section class="stage-wrap" id="stageWrap">
+      <canvas id="stageCanvas"></canvas>
+      <div class="floating-toast" id="floatingToast"></div>
+      <div class="slot-bar">
+        <div class="slot-pill" id="slotPill">
+          <span class="slot-dot"></span>
+          <span id="slotText">0 / 6</span>
+        </div>
+        <button class="slot-plus-btn" id="btnQuickExpand" title="扩展 1 个织带槽位">+</button>
+        <div class="merge-hint-pill" id="mergeHintPill">仅抽表层与底缘 · 同色×3合大桶</div>
+      </div>
+    </section>
+
+    <!-- 5-Column Yarn Bucket Rack -->
+    <section class="rack-section">
+      <div class="spool-rack" id="spoolRack" aria-label="毛线桶排队架"></div>
+    </section>
+
+    <!-- Bottom Craft Power-ups -->
+    <footer class="powerup-bar">
+      <button class="powerup-btn" id="btnExpand" data-tool="expand">
+        <span class="pu-icon">➕</span>
+        <span class="pu-name">加槽位</span>
+        <span class="pu-count" id="countExpand">2</span>
+      </button>
+
+      <button class="powerup-btn" id="btnShuffle" data-tool="shuffle">
+        <span class="pu-icon">🔀</span>
+        <span class="pu-name">整理线架</span>
+        <span class="pu-count" id="countShuffle">2</span>
+      </button>
+
+      <button class="powerup-btn" id="btnShears" data-tool="shears">
+        <span class="pu-icon">✂️</span>
+        <span class="pu-name">金剪抽丝</span>
+        <span class="pu-count" id="countShears">2</span>
+      </button>
+    </footer>
+  </main>
+
+  <!-- Level Selection Modal -->
+  <div class="modal-overlay hidden" id="levelModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>选择精绣主题关卡</h2>
+        <button class="close-btn" id="closeLevelModal">✕</button>
+      </div>
+      <p class="modal-sub">共 5 幅不同主题的三层精细毛线刺绣，难度逐关递进，表层剥尽后会露出底层藏画</p>
+      <div class="level-list" id="levelList"></div>
+    </div>
+  </div>
+
+  <!-- Help Modal -->
+  <div class="modal-overlay hidden" id="helpModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>绣坊抽丝规则</h2>
+        <button class="close-btn" id="closeHelpModal">✕</button>
+      </div>
+      <ul class="help-list">
+        <li><strong>真实物理抽丝顺序</strong>：只能抽走<strong>最表层浮雕绣线</strong>，以及画布<strong>最下方外露边缘</strong>的毛线；被压在里层或被下方毛线挡住的颜色无法隔空抽走，乱放线桶会白白占满织带槽位！</li>
+        <li><strong>线桶连丝抽离</strong>：点击下方 5 列最前排线桶送上循环织带，匹配外露颜色时会有丝线相连、源源不断将绣画抽进线桶。</li>
+        <li><strong>同色三合一合大桶</strong>：织带上同时集齐 <strong>3 个同色线桶</strong>（无需相邻），自动合体为 <strong>1 个鎏金大线桶</strong>，瞬间省出 2 格并同时拉出多股毛线！</li>
+        <li><strong>逐层揭秘隐藏底纹</strong>：从下往上剥离主画层后，被压在底下的隐藏绣画才会真正显现并解锁。</li>
+      </ul>
+      <button class="primary-btn full-width" id="btnGotIt">明白了，开始抽丝</button>
+    </div>
+  </div>
+
+  <!-- Victory / Stuck Result Modal -->
+  <div class="modal-overlay hidden" id="resultModal">
+    <div class="modal-card result-card">
+      <div class="result-emoji" id="resultEmoji">🎉</div>
+      <h2 id="resultTitle">绣画抽丝完成！</h2>
+      <p class="modal-sub" id="resultDesc">每一缕丝绒毛线都整整齐齐收进线桶啦</p>
+      <div class="result-stats" id="resultStats">
+        <div class="stat-chip">
+          <span>最终得分</span>
+          <strong id="finalScore">0</strong>
+        </div>
+        <div class="stat-chip">
+          <span>最高连击</span>
+          <strong id="finalCombo">×0</strong>
+        </div>
+      </div>
+      <div class="result-actions" id="resultActions"></div>
+    </div>
+  </div>
+
+  <script src="js/palettes.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/yarnWeaver.js"></script>
+  <script src="js/levels.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>
