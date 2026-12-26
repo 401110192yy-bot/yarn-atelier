@@ -12,8 +12,8 @@
   const BELT_SPEED = 0.076;     // smooth rhythmic glide (~13s/loop) for hypnotic ASMR unraveling
   const NORMAL_RATE = 44;       // ~0.4-0.65s per horizontal row: lush visible S-turn unzip without dead waits
   const MEGA_RATE = 104;        // Golden Master Basket briskly pulls up to 3 simultaneous crimped threads
-  const PULL_WINDOW = 220;      // generous horizontal reach for normal buckets (zero edge dead-zones)
-  const CONTINUE_WINDOW = 480;  // unbroken taut follow-through while a continuous region zig-zags S-turns
+  const PULL_WINDOW = 9999;     // full-loom reach on strictly-exposed bottom strands -> instant pull on click!
+  const CONTINUE_WINDOW = 9999; // zero mid-row disconnects while a continuous region zig-zags S-turns
   const MEGA_PULL_WINDOW = 9999;// 3-in-1 Golden Mega Basket reaches ANY exposed strand across the full loom!
   const MAX_EXPANDED_SLOTS = 7;
 
@@ -554,11 +554,21 @@
   }
 
   // ---- Dispatch Yarn Bucket onto Conveyor Belt ----
-  function findBestBeltU() {
-    if (state.beltSpools.length === 0) return 0.14;
+  function findBestBeltU(color = null) {
+    // If belt is empty, spawn right under the target color's exposed tip (or comfy center-left 0.34)
+    if (state.beltSpools.length === 0) {
+      if (color) {
+        const s = state.exposedStrands.find((st) => !st.done && st.exposed && st.color === color);
+        if (s) {
+          const g = YarnWeaver.getRemainingGeometry(s);
+          if (g) return Math.max(0.14, Math.min(0.86, g.tip.x / YarnWeaver.CANVAS_SIZE));
+        }
+      }
+      return 0.34;
+    }
     const sorted = state.beltSpools.map((s) => s.u).sort((a, b) => a - b);
     let bestGap = -1;
-    let bestU = 0.12;
+    let bestU = 0.28;
     for (let i = 0; i < sorted.length; i++) {
       const a = sorted[i];
       const b = i + 1 < sorted.length ? sorted[i + 1] : sorted[0] + 1;
@@ -590,7 +600,10 @@
     const spool = col.shift();
     SoundFX.spoolPick();
 
-    const targetU = findBestBeltU();
+    // Ensure exposure state is 100% fresh on player click so newly revealed colors catch immediately!
+    if (state.exposureDirty) recomputeExposure();
+
+    const targetU = findBestBeltU(spool.color);
     const beltSpool = {
       id: spool.id,
       color: spool.color,
@@ -893,13 +906,13 @@
 
     state.simTime += dt;
     state.exposureAge += dt;
-    const expInterval = state.activeThreads.length > 0 ? 0.35 : 0.85;
+    const expInterval = state.activeThreads.length > 0 ? 0.20 : 0.45;
     if (state.exposureAge >= expInterval) {
       state.exposureDirty = true;
       state.exposureAge = 0;
     }
 
-    if (state.exposureDirty && nowMs - state.lastExposureMs > 120) {
+    if (state.exposureDirty && nowMs - state.lastExposureMs > 80) {
       recomputeExposure();
     }
 
@@ -1013,23 +1026,28 @@
       const spoolArtX = Math.max(0, Math.min(YarnWeaver.CANVAS_SIZE, rawArtX));
 
       const maxStreams = sp.isMega ? 3 : 1;
-      const candidates = [];
+      const unclaimedCands = [];
+      const sharedCands = [];
 
       for (let i = 0; i < state.exposedStrands.length; i++) {
         const s = state.exposedStrands[i];
-        if (s.done || !s.exposed || s.color !== sp.color || claimedStrandIds.has(s.id)) continue;
+        if (s.done || !s.exposed || s.color !== sp.color) continue;
 
         const isStarted = s.remainingUnits < s.totalUnits - 0.01;
         const geom = YarnWeaver.getRemainingGeometry(s);
         if (!geom) continue;
         const tipX = geom.tip.x;
         const dx = Math.abs(tipX - spoolArtX);
-        // 3-in-1 Golden Mega Basket reaches ANY exposed strand across the full loom immediately!
         const reach = sp.isMega ? MEGA_PULL_WINDOW : (isStarted ? CONTINUE_WINDOW : PULL_WINDOW);
         if (dx <= reach) {
-          candidates.push({ s, isStarted, dx, chosenStart: false });
+          const item = { s, isStarted, dx, chosenStart: false };
+          if (!claimedStrandIds.has(s.id)) unclaimedCands.push(item);
+          else sharedCands.push(item);
         }
       }
+      // Prefer unclaimed exposed strands first; if a color only has 1 continuous exposed strand,
+      // allow additional same-color buckets to co-pull immediately instead of spinning idle!
+      const candidates = unclaimedCands.length > 0 ? unclaimedCands : sharedCands;
       if (candidates.length === 0) continue;
 
       // Priority:
