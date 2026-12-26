@@ -658,7 +658,7 @@ window.YarnRenderer = (function () {
       ctx.restore();
     }
 
-    // ---- HERO VISUAL: Unmistakable Taut Braided Live Yarn Threads Connecting Tapestry -> Buckets! ----
+    // ---- HERO VISUAL: ASMR Crimped Knit-Wave Live Yarn Threads (Tapestry -> Bucket Eyelet!) ----
     function drawActiveThreads(threads, timeSec) {
       for (let i = 0; i < threads.length; i++) {
         const th = threads[i];
@@ -668,63 +668,95 @@ window.YarnRenderer = (function () {
 
         const dx = to.x - from.x;
         const dy = to.y - from.y;
-        const dist = Math.hypot(dx, dy);
-        // Subtle real-time plucking vibration & graceful catenary curve
-        const vib = Math.sin(timeSec * 28 + th.strandId * 1.9) * Math.min(11, 4 + dist * 0.028);
-        const lag = -14; // slight trailing bow as bucket travels rightward!
-        const cx1 = from.x + dx * 0.28 + vib + lag * 0.35;
-        const cy1 = from.y + dy * 0.32 + 6;
-        const cx2 = from.x + dx * 0.74 - vib * 0.65 + lag * 0.75;
-        const cy2 = from.y + dy * 0.72 + 12;
+        const dist = Math.max(12, Math.hypot(dx, dy));
+        // Unit normal perpendicular to thread direction for organic crimped wool wave
+        const nx = -dy / dist;
+        const ny = dx / dist;
+
+        // Build smooth multi-point crimped wool path: curly knit-memory near peeling tip, taut near bucket!
+        const SEGS = 22;
+        const pts = [];
+        const lagX = -10;
+        for (let s = 0; s <= SEGS; s++) {
+          const t = s / SEGS;
+          // Graceful gentle trailing bow
+          const bow = Math.sin(t * Math.PI) * lagX;
+          const bx = from.x + dx * t + bow;
+          const by = from.y + dy * t + Math.sin(t * Math.PI) * 7;
+
+          // Freshly-unraveled wool crimp waves strong near top (t~0.08..0.55), straightening smoothly toward bucket (t->1)
+          const env = Math.sin(t * Math.PI) * Math.pow(1 - t, 1.15);
+          const crimp = Math.sin(t * 24 - timeSec * 18 + th.strandId * 1.7) * 5.8 * env;
+          const gentleSway = Math.sin(timeSec * 11 + th.strandId) * 2.2 * Math.sin(t * Math.PI);
+          pts.push({
+            x: bx + nx * (crimp + gentleSway),
+            y: by + ny * (crimp + gentleSway),
+          });
+        }
+
+        const traceThread = () => {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let k = 1; k < pts.length - 1; k++) {
+            const xc = (pts[k].x + pts[k + 1].x) * 0.5;
+            const yc = (pts[k].y + pts[k + 1].y) * 0.5;
+            ctx.quadraticCurveTo(pts[k].x, pts[k].y, xc, yc);
+          }
+          ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+        };
 
         ctx.save();
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
 
-        // 1. Crisp 3D cast drop-shadow so EVEN ivory/cream threads stand out unmistakably!
+        // 1. Crisp 3D cast drop-shadow so EVEN ivory/cream threads stand out vividly
         ctx.save();
-        ctx.shadowColor = 'rgba(42, 24, 10, 0.42)';
-        ctx.shadowBlur = 6;
+        ctx.shadowColor = 'rgba(42, 24, 10, 0.4)';
+        ctx.shadowBlur = 5.5;
         ctx.shadowOffsetX = 2;
-        ctx.shadowOffsetY = 5;
-        ctx.beginPath();
-        ctx.moveTo(from.x, from.y);
-        ctx.bezierCurveTo(cx1, cy1, cx2, cy2, to.x, to.y);
+        ctx.shadowOffsetY = 4.5;
+        traceThread();
         ctx.strokeStyle = pal.dark;
-        ctx.lineWidth = 5.4;
+        ctx.lineWidth = 5.2;
         ctx.stroke();
         ctx.restore();
 
         // 2. Main vivid braided yarn strand
-        ctx.beginPath();
-        ctx.moveTo(from.x, from.y);
-        ctx.bezierCurveTo(cx1, cy1, cx2, cy2, to.x, to.y);
+        traceThread();
         ctx.strokeStyle = pal.base;
-        ctx.lineWidth = 3.9;
+        ctx.lineWidth = 3.8;
         ctx.stroke();
 
-        // 3. Rapidly streaming silk-ply highlight dashes visibly zipping INTO the bucket!
+        // 3. Flowing silk-ply highlight dashes visibly gliding down into the bucket!
+        traceThread();
         ctx.setLineDash([5, 6]);
-        ctx.lineDashOffset = -timeSec * 190;
+        ctx.lineDashOffset = -timeSec * 125;
         ctx.strokeStyle = pal.light;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.9;
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // 4. Tactile unraveling loose-tip anchor ring right on the tapestry!
-        const tipPulse = 5.2 + Math.sin(timeSec * 20 + i) * 1.4;
+        // 4. Tactile ASMR unstitching glow halo & soft curling loose-tip loop on the tapestry!
+        const tipPulse = 6.2 + Math.sin(timeSec * 14 + i) * 1.5;
         ctx.beginPath();
-        ctx.arc(from.x, from.y, tipPulse, 0, Math.PI * 2);
+        ctx.arc(from.x, from.y, tipPulse + 3, 0, Math.PI * 2);
         ctx.fillStyle = pal.glow;
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.34;
+        ctx.fill();
+
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.arc(from.x, from.y, 4.4, 0, Math.PI * 2);
+        ctx.fillStyle = pal.light;
         ctx.fill();
         ctx.lineWidth = 1.4;
         ctx.strokeStyle = pal.dark;
         ctx.stroke();
 
-        // 5. Tiny knot & tension entry right into the bucket's brass eyelet!
+        // 5. Crisp tension knot entering the bucket's brass eyelet
         ctx.globalAlpha = 1;
         ctx.beginPath();
-        ctx.arc(to.x, to.y, 2.6, 0, Math.PI * 2);
+        ctx.arc(to.x, to.y, 2.7, 0, Math.PI * 2);
         ctx.fillStyle = pal.light;
         ctx.fill();
         ctx.strokeStyle = pal.dark;
