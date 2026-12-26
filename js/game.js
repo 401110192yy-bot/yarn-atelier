@@ -52,7 +52,10 @@
   const btnRestart = document.getElementById('btnRestart');
 
   const levelModal = document.getElementById('levelModal');
-  const levelListEl = document.getElementById('levelList');
+  const chapterTabsEl = document.getElementById('chapterTabs');
+  const chapterBannerEl = document.getElementById('chapterBanner');
+  const levelGridEl = document.getElementById('levelGrid');
+  const clearedTotalPillEl = document.getElementById('clearedTotalPill');
   const closeLevelModal = document.getElementById('closeLevelModal');
   const helpModal = document.getElementById('helpModal');
   const closeHelpModal = document.getElementById('closeHelpModal');
@@ -392,6 +395,7 @@
   function loadLevel(index) {
     state.levelIndex = (index + YARN_LEVELS.LIST.length) % YARN_LEVELS.LIST.length;
     state.levelDef = YARN_LEVELS.LIST[state.levelIndex];
+    YARN_PALETTE.loadLevelPalette(state.levelDef.pal);
     state.compiled = YarnWeaver.compileLevel(state.levelDef);
     state.beltSpools = [];
     state.beltMaxSlots = state.levelDef.beltSlots || 6;
@@ -422,11 +426,9 @@
     state.status = 'playing';
     SoundFX.setUnravelActivity(0);
 
-    // Strictly evaluate t=0 exposure first so rack starts cleanly solvable
+    // Strictly evaluate t=0 bottom-edge exposure first so rack starts cleanly solvable
     recomputeExposure();
-    const bottomL1Colors = [...new Set(state.compiled.layer1.filter((s) => s.exposed).map((s) => s.color))];
-    const topL2Colors = [...new Set(state.compiled.layer2.filter((s) => s.exposed).map((s) => s.color))];
-    state.columns = YARN_LEVELS.buildSpoolRack(state.compiled, bottomL1Colors, topL2Colors);
+    state.columns = YARN_LEVELS.buildSpoolRack(state.compiled, [...state.exposedColors]);
 
     renderer.markLayerDirty(null);
     state.forceRepaint = true;
@@ -611,7 +613,7 @@
     // Gentle hint if user dropped a color that is currently covered/unreachable
     if (!state.exposedColors.has(beltSpool.color) && !canClutchMerge) {
       const palName = YARN_PALETTE[beltSpool.color]?.name || '';
-      showToast(`「${palName}」当前被遮挡，需先抽开表层或下方毛线`, 1800);
+      showToast(`「${palName}」当前被下方毛线挡住，需先从下往上拆开`, 1800);
     }
 
     checkAutoMerge(beltSpool.color);
@@ -1285,8 +1287,8 @@
 
     setTimeout(() => {
       resultEmoji.textContent = state.levelDef.icon;
-      resultTitle.textContent = `「${state.levelDef.title}」完美收线！`;
-      resultDesc.textContent = '三层精细丝绒毛线全部整整齐齐绕入线桶啦～';
+      resultTitle.textContent = `第 ${state.levelDef.id} 关「${state.levelDef.title}」完成！`;
+      resultDesc.textContent = '整幅精细丝绒刺绣已从下往上完美收线～';
       finalScoreEl.textContent = state.score.toLocaleString();
       finalComboEl.textContent = `×${state.maxCombo}`;
       resultActionsEl.innerHTML = '';
@@ -1299,7 +1301,7 @@
       const nextBtn = document.createElement('button');
       nextBtn.className = 'primary-btn';
       const hasNext = state.levelIndex < YARN_LEVELS.LIST.length - 1;
-      nextBtn.textContent = hasNext ? '挑战下一主题 →' : '回到第 1 关 ↻';
+      nextBtn.textContent = hasNext ? `下一关 (第 ${state.levelDef.id + 1} 关) →` : '回到第 1 关 ↻';
       nextBtn.addEventListener('click', () => loadLevel(state.levelIndex + 1));
 
       resultActionsEl.append(replayBtn, nextBtn);
@@ -1340,32 +1342,77 @@
     resultModal.classList.remove('hidden');
   }
 
-  function openLevelModal() {
-    levelListEl.innerHTML = '';
-    YARN_LEVELS.LIST.forEach((lvl, idx) => {
+  let activeModalChapter = 0;
+
+  function renderChapterLevels(chIdx) {
+    activeModalChapter = chIdx;
+    const ch = YARN_LEVELS.CHAPTERS[chIdx] || { id: chIdx + 1, name: '精选关卡', icon: '🧶', diff: '' };
+
+    // Update active tab highlight
+    Array.from(chapterTabsEl.children).forEach((el, i) => {
+      el.classList.toggle('active', i === chIdx);
+    });
+
+    const startId = chIdx * 10 + 1;
+    const endId = Math.min(YARN_LEVELS.LIST.length, startId + 9);
+    let chCleared = 0;
+    for (let id = startId; id <= endId; id++) {
+      if (completedLevels.has(id)) chCleared++;
+    }
+    chapterBannerEl.innerHTML = `
+      <span class="cb-title">${ch.icon} 第 ${ch.id} 章 · ${ch.name}（第 ${startId}-${endId} 关）</span>
+      <span class="diff-tag">${ch.diff} · ${chCleared}/10</span>
+    `;
+
+    levelGridEl.innerHTML = '';
+    const slice = YARN_LEVELS.LIST.slice(chIdx * 10, chIdx * 10 + 10);
+    slice.forEach((lvl) => {
+      const idx = lvl.id - 1;
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'level-item' + (idx === state.levelIndex ? ' active' : '');
-      const swatches = lvl.palette
-        .map((c) => `<span class="level-swatch" style="background:${YARN_PALETTE[c]?.base || '#ccc'}"></span>`)
+      const isActive = idx === state.levelIndex;
+      const isCleared = completedLevels.has(lvl.id);
+      btn.className = 'lvl-tile' + (isActive ? ' active' : '') + (isCleared ? ' cleared' : '');
+      const swatches = lvl.pal
+        .map((hex) => `<span class="level-swatch" style="background:${hex}"></span>`)
         .join('');
-      const cleared = completedLevels.has(lvl.id);
       btn.innerHTML = `
-        <div class="level-icon">${lvl.icon}</div>
-        <div class="level-meta">
-          <div class="level-meta-top">
-            <h3>第 ${lvl.id} 关 · ${lvl.title}</h3>
-            <span class="diff-tag">${lvl.difficulty}</span>
-          </div>
-          <p>${lvl.themeTag}｜${lvl.subtitle}</p>
-          <div class="level-swatches">${swatches}</div>
+        <div class="lvl-tile-top">
+          <span class="lvl-num">#${lvl.id}</span>
+          <span class="lvl-badge">${isCleared ? '✓' : isActive ? '当前' : ''}</span>
         </div>
-        <div class="level-status">${cleared ? '已通关 ✓' : idx === state.levelIndex ? '进行中' : '去挑战 ›'}</div>
+        <div class="lvl-tile-body">
+          <span class="lvl-emoji">${lvl.icon}</span>
+          <span class="lvl-name">${lvl.title}</span>
+        </div>
+        <div class="level-swatches">${swatches}</div>
       `;
       btn.addEventListener('click', () => loadLevel(idx));
-      levelListEl.appendChild(btn);
+      levelGridEl.appendChild(btn);
     });
+  }
+
+  function openLevelModal() {
+    clearedTotalPillEl.textContent = `已通 ${completedLevels.size} / ${YARN_LEVELS.LIST.length}`;
+    chapterTabsEl.innerHTML = '';
+    YARN_LEVELS.CHAPTERS.forEach((ch, chIdx) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'chapter-tab';
+      tab.innerHTML = `<span>${ch.icon}</span><span>${ch.name.slice(0, 2)}</span>`;
+      tab.addEventListener('click', () => renderChapterLevels(chIdx));
+      chapterTabsEl.appendChild(tab);
+    });
+
+    const curCh = state.levelDef?.ch ?? Math.floor(state.levelIndex / 10);
+    renderChapterLevels(curCh);
     levelModal.classList.remove('hidden');
+
+    // Scroll active chapter tab into view smoothly
+    const activeTab = chapterTabsEl.children[curCh];
+    if (activeTab && activeTab.scrollIntoView) {
+      activeTab.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
   }
 
   // ---- Events ----
