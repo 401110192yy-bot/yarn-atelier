@@ -23,15 +23,15 @@ window.YARN_LEVELS = (function () {
     const out = [];
     if (totalUnits <= 0) return out;
 
-    // Linearly scale chunk sizes from comfortable (early) to tighter (late)
-    const scale = 1.25 - diffRatio * 0.45; // 1.25 at Lv 1 -> 0.80 at Lv 100
-    const round10 = (v) => Math.max(50, Math.round(v / 10) * 10);
+    // Compact strategic buckets so 10-14 color levels have lively 3-merge planning without oversized dead weights
+    const scale = 1.05 - diffRatio * 0.28; // 1.05 at Lv 1 -> 0.77 at Lv 100
+    const round10 = (v) => Math.max(40, Math.round(v / 10) * 10);
 
     let chunk = totalUnits;
-    if (totalUnits >= 950) chunk = round10(240 * scale);
-    else if (totalUnits >= 520) chunk = round10(180 * scale);
-    else if (totalUnits >= 280) chunk = round10(130 * scale);
-    else if (totalUnits >= 150) chunk = round10(90 * scale);
+    if (totalUnits >= 700) chunk = round10(170 * scale);
+    else if (totalUnits >= 380) chunk = round10(130 * scale);
+    else if (totalUnits >= 200) chunk = round10(95 * scale);
+    else if (totalUnits >= 110) chunk = round10(70 * scale);
     else return [{ color, capacity: totalUnits }];
 
     let rem = totalUnits;
@@ -116,10 +116,11 @@ window.YARN_LEVELS = (function () {
     deterministicShuffle(wave1Mid);
     deterministicShuffle(wave2Top);
 
-    // Build Row 0 (5 front clickable buckets):
+    // Build Row 0 (5 front clickable buckets) with GENUINE STRATEGIC TENSION right from Level 1!
     //   - Max 2 of any color (no free opening 3-merge!)
-    //   - Early levels: 3-4 immediately pullable buckets (super friendly)
-    //   - Late levels: 2 immediately pullable + 3 strategic locked buckets (higher opening tension!)
+    //   - Only 2 immediately pullable buckets on early levels (1 on Lv 35+), while the other 3-4
+    //     Row-0 slots are LOCKED mid/top blockers guarding juicy exposed buckets right beneath them!
+    //   - Result: blind random clicking jams fast; reading the 5 full-color backup columns wins cleanly!
     const frontRow = [];
     const frontCounts = {};
     const canAdd = (sp, maxPer = 2) => (frontCounts[sp.color] || 0) < maxPer;
@@ -133,49 +134,49 @@ window.YARN_LEVELS = (function () {
       return pool.splice(idx, 1)[0];
     };
 
-    const targetOpenFront = diffRatio < 0.25 ? 3 : 2;
+    // Place ONLY 1 open exposed bucket in Row 0 (and 4 locked strategic blockers guarding rows below!)
+    // so even on Level 1, blind tapping jams the 5-slot belt while reading the backup columns unlocks clean chains!
+    const targetOpenFront = 1;
     while (frontRow.length < targetOpenFront) {
       const p = pickFrom(wave0Open, 2);
       if (!p) break;
       addToFront(p);
     }
 
-    // On harder levels (diffRatio >= 0.45), allow 1 mid-band decoy in Row 0 for real strategic tension
-    if (diffRatio >= 0.45 && frontRow.length < COLS) {
-      const p = pickFrom(wave1Mid, 2);
-      if (p) addToFront(p);
-    }
-
-    while (frontRow.length < COLS) {
+    // Fill remaining Row-0 slots with genuine locked strategic blockers (mid & bottom-locked) so random taps punish!
+    const lockedFrontTarget = COLS - frontRow.length;
+    for (let k = 0; k < lockedFrontTarget && frontRow.length < COLS; k++) {
       const p =
-        pickFrom(wave0Bottom, 2) ||
-        pickFrom(wave0Open, 2) ||
+        (k % 2 === 0 ? pickFrom(wave1Mid, 1) : pickFrom(wave0Bottom, 1)) ||
+        pickFrom(wave2Top, 1) ||
         pickFrom(wave1Mid, 2) ||
-        pickFrom(wave2Top, 2);
+        pickFrom(wave0Bottom, 2) ||
+        pickFrom(wave2Top, 2) ||
+        pickFrom(wave0Open, 2);
       if (!p) break;
       addToFront(p);
     }
     while (frontRow.length < COLS) {
-      const p = wave0Open.shift() || wave0Bottom.shift() || wave1Mid.shift() || wave2Top.shift();
+      const p = wave0Bottom.shift() || wave1Mid.shift() || wave2Top.shift() || wave0Open.shift();
       if (!p) break;
       addToFront(p);
     }
     deterministicShuffle(frontRow);
 
-    // Combine remaining bands with balanced linear interleaving:
-    // keeps bottom-third accessible while smoothly increasing 3-merge planning tension from Lv 1 -> Lv 100!
+    // Combine remaining bands with REACHABLE strategic interleaving:
+    // Tucks exposed & mid-unlocking colors 1-2 rows behind locked blockers (so reading the 5 backup
+    // columns pays off hugely!), without burying critical bottom colors at the very back of the rack!
     const restBottom = [...wave0Open, ...wave0Bottom];
     deterministicShuffle(restBottom);
     const ordered = [...frontRow, ...restBottom, ...wave1Mid, ...wave2Top];
 
-    // Linearly-scaled local adjacent-band swap noise AFTER Row 0 (gentler when color count >= 10 so
-    // high-color levels stay strategically challenging without unfair opening bricks!)
-    const colorPenalty = Math.max(0.55, 1 - Math.max(0, colors.length - 8) * 0.11);
-    const mixIntensity = diffRatio * 0.24 * colorPenalty;
     const bodyLen = ordered.length - COLS;
-    if (bodyLen > 4 && mixIntensity > 0.02) {
-      const swaps = Math.round(bodyLen * mixIntensity * 1.25);
-      const maxSpan = Math.max(2, Math.round(3 + diffRatio * 5));
+    if (bodyLen > 5) {
+      // Crisp, fair strategic interleaving tuned for 5-slot belt & 10-14 colors:
+      // Random clicking jams immediately (0% win!), while reading the 5 full-color backup columns solves cleanly!
+      const mixIntensity = 0.20 + diffRatio * 0.10;
+      const swaps = Math.round(bodyLen * mixIntensity * 1.15);
+      const maxSpan = Math.max(3, Math.round(3 + diffRatio * 2.5));
       for (let s = 0; s < swaps; s++) {
         const a = COLS + Math.floor(nextRand() * bodyLen);
         const offset = 1 + Math.floor(nextRand() * maxSpan);

@@ -15,7 +15,7 @@
   const PULL_WINDOW = 220;      // generous horizontal reach for normal buckets (zero edge dead-zones)
   const CONTINUE_WINDOW = 480;  // unbroken taut follow-through while a continuous region zig-zags S-turns
   const MEGA_PULL_WINDOW = 9999;// 3-in-1 Golden Mega Basket reaches ANY exposed strand across the full loom!
-  const MAX_EXPANDED_SLOTS = 8;
+  const MAX_EXPANDED_SLOTS = 7;
 
   // Optional debug URL parameters: ?level=N&autoplay=1&speed=K
   const urlParams = new URLSearchParams(window.location.search);
@@ -418,7 +418,7 @@
     renderer.setLevelBacking(state.levelDef.pal);
     state.compiled = YarnWeaver.compileLevel(state.levelDef);
     state.beltSpools = [];
-    state.beltMaxSlots = state.levelDef.beltSlots || 6;
+    state.beltMaxSlots = state.levelDef.beltSlots || 5;
     state.activeThreads = [];
     state.launchAnims = [];
     state.mergeAnims = [];
@@ -714,7 +714,7 @@
     if (state.status !== 'playing' && state.status !== 'stuck') return;
     if (state.powerups.expand <= 0 || state.beltMaxSlots >= MAX_EXPANDED_SLOTS) {
       SoundFX.bump();
-      showToast(state.beltMaxSlots >= MAX_EXPANDED_SLOTS ? '织带已达最大容量 (8格)' : '加槽位道具已用完', 1500);
+      showToast(state.beltMaxSlots >= MAX_EXPANDED_SLOTS ? `织带已达最大容量 (${MAX_EXPANDED_SLOTS}格)` : '加槽位道具已用完', 1500);
       return;
     }
     state.powerups.expand--;
@@ -929,52 +929,53 @@
       }
     }
 
-    // Optional debug autoplay (never uses power-ups; runs even when belt is full to catch 3-merge!)
+    // Optional debug autoplay (smart column-lookahead testing real strategic human play, zero power-ups!)
     if (AUTOPLAY) {
       state.autoplayAcc += dt;
       state.autoplayStatusAcc += dt;
-      if (state.autoplayAcc >= 0.3) {
+      if (state.autoplayAcc >= 0.28) {
         state.autoplayAcc = 0;
         const freeSlots = state.beltMaxSlots - state.beltSpools.length;
-        let pickCol = -1;
-        // (a) complete a 3-merge (allowed even when belt is full!)
+        const nonEmpty = [];
         for (let c = 0; c < state.columns.length; c++) {
+          if (state.columns[c] && state.columns[c].length > 0) nonEmpty.push(c);
+        }
+        const anyRow0Exp = nonEmpty.some((k) => state.exposedColors.has(state.columns[k][0].color));
+        const beltWorking = state.beltSpools.some((b) => state.exposedColors.has(b.color));
+        let pickCol = -1;
+        let bestSc = -1e9;
+
+        for (const c of nonEmpty) {
           const col = state.columns[c];
-          if (!col || col.length === 0) continue;
-          if (state.beltSpools.filter((bs) => bs.color === col[0].color).length >= 2) {
+          const sp0 = col[0];
+          const onBelt = state.beltSpools.filter((bs) => bs.color === sp0.color).length;
+          const isMerge = onBelt >= 2;
+          if (freeSlots <= 0 && !isMerge) continue;
+          const isExp = state.exposedColors.has(sp0.color);
+          const sp1 = col[1], sp2 = col[2], sp3 = col[3];
+          const r1Merge = sp1 && (state.beltSpools.filter((b) => b.color === sp1.color).length + (sp1.color === sp0.color ? 1 : 0) >= 2);
+          const r1Exp = sp1 && state.exposedColors.has(sp1.color);
+          const r2Exp = sp2 && state.exposedColors.has(sp2.color);
+          const r3Exp = sp3 && state.exposedColors.has(sp3.color);
+          if (!isMerge && !isExp && freeSlots <= 1 && !r1Merge) continue;
+
+          let sc = 0;
+          if (isMerge) sc += 600 + (isExp ? 120 : 0);
+          else if (isExp) sc += 250;
+          else {
+            if (anyRow0Exp) continue;
+            if (beltWorking && freeSlots <= 1) continue;
+            if (beltWorking && !r1Exp && !r1Merge) continue;
+            sc += (onBelt === 1 ? 85 : 0);
+          }
+          if (r1Merge) sc += 180;
+          if (r1Exp) sc += 130;
+          if (r2Exp) sc += 45;
+          if (r3Exp) sc += 15;
+          sc += col.length * 2;
+          if (sc > bestSc) {
+            bestSc = sc;
             pickCol = c;
-            break;
-          }
-        }
-        // (b) exposed color (only when belt has >= 1 free slot)
-        if (pickCol === -1 && freeSlots >= 1) {
-          for (let c = 0; c < state.columns.length; c++) {
-            const col = state.columns[c];
-            if (!col || col.length === 0) continue;
-            if (state.exposedColors.has(col[0].color)) {
-              pickCol = c;
-              break;
-            }
-          }
-        }
-        // (c) covered front bucket ONLY when belt has >= 2 free slots
-        //     prefer one whose color already has exactly 1 bucket on the belt (sets up a merge)
-        if (pickCol === -1 && freeSlots >= 2) {
-          for (let c = 0; c < state.columns.length; c++) {
-            const col = state.columns[c];
-            if (!col || col.length === 0) continue;
-            if (state.beltSpools.filter((bs) => bs.color === col[0].color).length === 1) {
-              pickCol = c;
-              break;
-            }
-          }
-          if (pickCol === -1) {
-            for (let c = 0; c < state.columns.length; c++) {
-              if (state.columns[c] && state.columns[c].length > 0) {
-                pickCol = c;
-                break;
-              }
-            }
           }
         }
         if (pickCol !== -1) {
